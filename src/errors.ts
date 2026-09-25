@@ -22,3 +22,18 @@ export class InvalidArticleNameError extends ContentArchiveError {
 }
 
 /** Raised when a publication date cannot be extracted from an article. */
+export class MissingDateError extends ContentArchiveError {
+  constructor(fileName: string) {
+    super('MISSING_DATE', `No publication date found in "${fileName}"`);
+  }
+}
+
+/** Raised when a destination file already exists with different bytes. */
+export class DestinationConflictError extends ContentArchiveError {
+  constructor(destination: string, reason: string) {
+    super(
+      'DESTINATION_CONFLICT',
+      `Archive destination "${destination}" conflicts: ${reason}`,
+    );
+  }
+}
