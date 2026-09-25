@@ -29,3 +29,13 @@ function parseArgs(argv) {
   }
   return options;
 }
+
+try {
+  const options = parseArgs(process.argv.slice(2));
+  const result = await migrateContent({ ...options, log: console.log });
+  console.log(`Manifest records: ${result.manifest.total}`);
+  if (options.dryRun) process.exitCode = 0;
+} catch (error) {
+  console.error(`Migration failed: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+}
