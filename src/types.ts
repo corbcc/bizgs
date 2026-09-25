@@ -17,3 +17,12 @@ export interface ArticleMetadata {
   /** Size of the original file in bytes. */
   size: number;
 }
+
+/** Top-level structure of `content/manifest.json`. */
+export interface ContentManifest {
+  schemaVersion: number;
+  generatedAt: string;
+  archiveRoot: string;
+  total: number;
+  articles: ArticleMetadata[];
+}
