@@ -49,3 +49,19 @@ export async function inspectYearArticles(
 }
 
 /** Verify that a destination exists and is byte-identical to `bytes`. */
+async function assertIdentical(destination: string, bytes: Buffer): Promise<void> {
+  let existing: Buffer;
+  try {
+    existing = await readFile(destination);
+  } catch (cause) {
+    throw new DestinationConflictError(destination, 'cannot be read', cause);
+  }
+  if (sha256Hex(existing) !== sha256Hex(bytes)) {
+    throw new DestinationConflictError(destination, 'content differs from source');
+  }
+}
+
+/**
+ * Losslessly move all `<year>*.md` root articles into `content/archive/<year>/`
+ * and generate `content/manifest.json` with original name, title, source, date and hash.
+ */
