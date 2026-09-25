@@ -40,3 +40,16 @@ export interface MigrationOptions {
   /** Optional logger; defaults to silent. */
   log?: (message: string) => void;
 }
+
+/** Result returned by the migration routine. */
+export interface MigrationResult {
+  manifest: ContentManifest;
+  /** Number of files newly copied/moved into the archive. */
+  migrated: number;
+  /** Number of files already present and byte-identical in the archive. */
+  unchanged: number;
+  /** Number of root files skipped because they do not belong to the target year. */
+  skipped: number;
+  /** Original root file names that were removed after a successful copy. */
+  removed: string[];
+}
