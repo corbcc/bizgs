@@ -26,3 +26,17 @@ export interface ContentManifest {
   total: number;
   articles: ArticleMetadata[];
 }
+
+/** Options accepted by the migration routine. */
+export interface MigrationOptions {
+  /** Absolute path to the repository root. */
+  rootDir: string;
+  /** Year directory to migrate (default: `2026`). */
+  year?: string;
+  /** When true, compute hashes but do not move files or write the manifest. */
+  dryRun?: boolean;
+  /** Overwrite an existing archived file whose contents differ. Default: false. */
+  force?: boolean;
+  /** Optional logger; defaults to silent. */
+  log?: (message: string) => void;
+}
