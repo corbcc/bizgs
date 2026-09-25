@@ -8,3 +8,24 @@
 import { resolve } from 'node:path';
 import { migrateContent } from '../src/migrate.ts';
 
+function parseArgs(argv) {
+  const options = { rootDir: process.cwd(), year: '2026', dryRun: false, force: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--dry-run') {
+      options.dryRun = true;
+    } else if (arg === '--force') {
+      options.force = true;
+    } else if (arg === '--root' || arg === '--year') {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) {
+        throw new Error(`Missing value for ${arg}`);
+      }
+      if (arg === '--root') options.rootDir = resolve(value);
+      else options.year = value;
+    } else {
+      throw new Error(`Unknown option: ${arg}`);
+    }
+  }
+  return options;
+}
