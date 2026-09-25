@@ -14,3 +14,38 @@ function assertYear(year: string): void {
 }
 
 /** Build the manifest object for articles without modifying any files. */
+export async function inspectYearArticles(
+  rootDir: string,
+  year: string,
+  archiveRoot = DEFAULT_ARCHIVE_ROOT,
+): Promise<{ articles: ArticleMetadata[]; skipped: number }> {
+  assertYear(year);
+  const root = resolve(rootDir);
+  let entries;
+  try {
+    entries = await readdir(root, { withFileTypes: true });
+  } catch (cause) {
+    throw new ContentArchiveError('ROOT_READ_FAILED', `Cannot read directory "${root}"`, cause);
+  }
+
+  const articles: ArticleMetadata[] = [];
+  let skipped = 0;
+  const mdFiles = entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+    .map((entry) => entry.name)
+    .sort((a, b) => a.localeCompare(b, 'zh-CN'));
+
+  for (const name of mdFiles) {
+    if (!(name.startsWith(prefix) || name.startsWith(`${year}：`))) {
+      skipped += 1;
+      continue;
+    }
+    const bytes = await readFile(join(root, name)).catch((cause) => {
+      throw new ContentArchiveError('ARTICLE_READ_FAILED', `Cannot read "${name}"`, cause);
+    });
+    articles.push(buildArticleMetadata(name, bytes, year, archiveRoot));
+  }
+  return { articles, skipped };
+}
+
+/** Verify that a destination exists and is byte-identical to `bytes`. */
