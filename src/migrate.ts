@@ -65,3 +65,65 @@ async function assertIdentical(destination: string, bytes: Buffer): Promise<void
  * Losslessly move all `<year>*.md` root articles into `content/archive/<year>/`
  * and generate `content/manifest.json` with original name, title, source, date and hash.
  */
+export async function migrateContent(options: MigrationOptions): Promise<MigrationResult> {
+  const { rootDir, dryRun = false, force = false, log } = options;
+  const year = options.year ?? '2026';
+  assertYear(year);
+
+  const root = resolve(rootDir);
+  const { articles, skipped } = await inspectYearArticles(root, year);
+  const archiveDir = join(root, DEFAULT_ARCHIVE_ROOT, year);
+
+  const manifest: ContentManifest = {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    archiveRoot: DEFAULT_ARCHIVE_ROOT,
+    total: articles.length,
+    articles,
+  };
+
+  if (dryRun) {
+    log?.(`[dry-run] ${articles.length} article(s) for ${year}, ${skipped} skipped`);
+    return { manifest, migrated: 0, unchanged: 0, skipped, removed: [] };
+  }
+
+  await mkdir(archiveDir, { recursive: true });
+
+  let migrated = 0;
+  let unchanged = 0;
+  const removed: string[] = [];
+
+  for (const article of articles) {
+    const sourcePath = join(root, article.originalName);
+    const destination = join(archiveDir, normalizeFileName(article.originalName));
+    const bytes = await readFile(sourcePath);
+
+    try {
+      const existing = await readFile(destination);
+      if (sha256Hex(existing) === article.sha256) {
+        unchanged += 1;
+      } else if (force) {
+        await writeFile(destination, bytes);
+        migrated += 1;
+      } else {
+        throw new DestinationConflictError(destination, 'content differs from source; use force to overwrite');
+      }
+    } catch (error) {
+      if (error instanceof DestinationConflictError) throw error;
+      await writeFile(destination, bytes);
+      await assertIdentical(destination, bytes);
+      migrated += 1;
+    }
+
+    // Only remove the root original after the archived copy is verified byte-identical.
+    await unlink(sourcePath);
+    removed.push(article.originalName);
+  }
+
+  const manifestPath = join(root, MANIFEST_PATH);
+  await mkdir(join(root, 'content'), { recursive: true });
+  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  log?.(`Archived ${migrated} new, ${unchanged} unchanged, ${skipped} skipped; wrote ${MANIFEST_PATH}`);
+
+  return { manifest, migrated, unchanged, skipped, removed };
+}
