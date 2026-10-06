@@ -23,3 +23,31 @@ export interface ParsedArticleName {
  * The source is the text after the last `-` in the stem; the column is the text
  * before the first `：` (or `:`); everything between is the title.
  */
+export function parseArticleName(fileName: string): ParsedArticleName {
+  if (!fileName.endsWith('.md')) {
+    throw new InvalidArticleNameError(fileName, 'expected a .md extension');
+  }
+  const stem = fileName.slice(0, -3).trim();
+  if (!stem) {
+    throw new InvalidArticleNameError(fileName, 'empty file stem');
+  }
+
+  const colonIndex = stem.search(/[：:]/);
+  if (colonIndex <= 0 || colonIndex === stem.length - 1) {
+    throw new InvalidArticleNameError(fileName, 'missing or empty "：" column separator');
+  }
+  const column = stem.slice(0, colonIndex).trim();
+  const rest = stem.slice(colonIndex + 1).trim();
+
+  const dashIndex = rest.lastIndexOf('-');
+  if (dashIndex <= 0 || dashIndex === rest.length - 1) {
+    throw new InvalidArticleNameError(fileName, 'missing or empty "-" source separator');
+  }
+  const title = rest.slice(0, dashIndex).trim();
+  const source = rest.slice(dashIndex + 1).trim();
+
+  if (!title || !source) {
+    throw new InvalidArticleNameError(fileName, 'empty title or source');
+  }
+  return { column, title, source };
+}
