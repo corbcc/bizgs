@@ -51,3 +51,23 @@ export function parseArticleName(fileName: string): ParsedArticleName {
   }
   return { column, title, source };
 }
+
+/** Extract `YYYY-MM-DD` from `更新时间:...`, front matter, or a leading year token. */
+export function extractDate(content: string, fileName: string): string {
+  const updateMatch = content.match(/更新时间\s*[:：]\s*(\d{4})-(\d{2})-(\d{2})/);
+  const frontMatterMatch = content.match(/^---\r?\n[\s\S]*?^date\s*[:：]\s*['"]?(\d{4})-(\d{2})-(\d{2})/m);
+  const nameMatch = fileName.match(/^(\d{4})/);
+  const match = updateMatch ?? frontMatterMatch ?? (nameMatch
+    ? [undefined, nameMatch[1], '01', '01']
+    : undefined);
+
+  if (!match) {
+    throw new MissingDateError(fileName);
+  }
+  const [, year, month, day] = match;
+  const date = `${year}-${month}-${day}`;
+  if (!isValidCalendarDate(year, month, day)) {
+    throw new MissingDateError(fileName);
+  }
+  return date;
+}
