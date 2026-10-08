@@ -71,3 +71,23 @@ export function extractDate(content: string, fileName: string): string {
   }
   return date;
 }
+
+function isValidCalendarDate(year: string, month: string, day: string): boolean {
+  const y = Number(year);
+  const m = Number(month);
+  const d = Number(day);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const probe = new Date(Date.UTC(y, m - 1, d));
+  return probe.getUTCFullYear() === y && probe.getUTCMonth() === m - 1 && probe.getUTCDate() === d;
+}
+
+export function sha256Hex(data: Buffer | string): string {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+/** Normalize digits so fullwidth filenames still produce portable archive names. */
+const NORMALIZABLE_DIGITS = /[０-９𝟎-𝟗𝟏-𝟗]/g;
+
+export function normalizeFileName(fileName: string): string {
+  return fileName.replace(NORMALIZABLE_DIGITS, (ch) => DIGIT_MAP[ch] ?? ch);
+}
