@@ -91,3 +91,26 @@ const NORMALIZABLE_DIGITS = /[０-９𝟎-𝟗𝟏-𝟗]/g;
 export function normalizeFileName(fileName: string): string {
   return fileName.replace(NORMALIZABLE_DIGITS, (ch) => DIGIT_MAP[ch] ?? ch);
 }
+
+/** Build the full metadata entry for an article without touching the filesystem. */
+export function buildArticleMetadata(
+  originalName: string,
+  bytes: Buffer,
+  year: string,
+  archiveRoot = 'content/archive',
+): ArticleMetadata {
+  const parsed = parseArticleName(originalName);
+  const content = bytes.toString('utf8');
+  const date = extractDate(content, originalName);
+  const archivedName = normalizeFileName(originalName);
+  return {
+    originalName,
+    archivedPath: `${archiveRoot}/${year}/${archivedName}`,
+    column: parsed.column,
+    title: parsed.title,
+    source: parsed.source,
+    date,
+    sha256: sha256Hex(bytes),
+    size: bytes.length,
+  };
+}
