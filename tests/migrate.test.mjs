@@ -19,3 +19,27 @@ async function makeFixture() {
   }
   return { dir, files };
 }
+
+test('migrateContent losslessly moves 2026 files and writes manifest', async (t) => {
+  const { dir, files } = await makeFixture();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const result = await migrateContent({ rootDir: dir, year: '2026' });
+  assert.equal(result.migrated, 2);
+  assert.equal(result.skipped, 1);
+  assert.equal(result.manifest.total, 2);
+
+  const archived = await readdir(join(dir, 'content', 'archive', '2026'));
+  assert.deepEqual(archived.sort(), Object.keys(files).filter((n) => n.startsWith('2026')).sort());
+  for (const name of result.removed) {
+    const bytes = await readFile(join(dir, 'content', 'archive', '2026', name));
+    assert.equal(bytes.toString('utf8'), files[name]);
+    assert.equal(await readFile(join(dir, name)).catch(() => null), null);
+  }
+  assert.equal((await readFile(join(dir, '一分钟了解：非2026文章-来源C.md'), 'utf8')), files['一分钟了解：非2026文章-来源C.md']);
+
+  const manifest = JSON.parse(await readFile(join(dir, MANIFEST_PATH), 'utf8'));
+  assert.equal(manifest.total, 2);
+  assert.equal(manifest.articles[0].sha256, sha256Hex(files[manifest.articles[0].originalName]));
+  assert.ok(manifest.articles.every((a) => a.title && a.source && /^\d{4}-\d{2}-\d{2}$/.test(a.date)));
+});
