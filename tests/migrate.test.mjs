@@ -43,3 +43,20 @@ test('migrateContent losslessly moves 2026 files and writes manifest', async (t)
   assert.equal(manifest.articles[0].sha256, sha256Hex(files[manifest.articles[0].originalName]));
   assert.ok(manifest.articles.every((a) => a.title && a.source && /^\d{4}-\d{2}-\d{2}$/.test(a.date)));
 });
+
+test('migrateContent is idempotent on re-run and dry-run does not mutate files', async (t) => {
+  const { dir } = await makeFixture();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const dry = await migrateContent({ rootDir: dir, year: '2026', dryRun: true });
+  assert.equal(dry.manifest.total, 2);
+  assert.equal(dry.migrated, 0);
+  assert.ok((await readdir(dir)).some((n) => n.startsWith('2026')));
+  assert.equal(await readFile(join(dir, MANIFEST_PATH)).catch(() => null), null);
+
+  await migrateContent({ rootDir: dir, year: '2026' });
+  const second = await migrateContent({ rootDir: dir, year: '2026' });
+  assert.equal(second.migrated, 0);
+  assert.equal(second.manifest.total, 2);
+  assert.equal(second.skipped, 1);
+});
