@@ -52,3 +52,9 @@ test('buildArticleMetadata records exact sha256 and lossless archive path', () =
   assert.equal(meta.sha256, sha256Hex(bytes));
   assert.equal(meta.size, bytes.length);
 });
+
+test('normalizeFileName maps fullwidth digits to ASCII', () => {
+  assert.equal(normalizeFileName('2026ＦＵＬＬ.md'), '2026ＦＵＬＬ.md');
+  assert.equal(normalizeFileName('２０２６文章.md'), '2026文章.md');
+  assert.equal(normalizeFileName('𝟽𝟽𝗛𝙵.md'), '77𝗛𝙵.md');
+});
