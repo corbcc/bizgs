@@ -35,3 +35,20 @@ test('extractDate prefers 更新时间 over fallback sources', () => {
   assert.equal(extractDate('---\ndate: 2025-11-02\n---\n', '2026栏目：标题-来源.md'), '2025-11-02');
   assert.equal(extractDate('无日期', '2026栏目：标题-来源.md'), '2026-01-01');
 });
+
+test('extractDate rejects invalid calendar dates and missing dates', () => {
+  assert.throws(() => extractDate('更新时间:2026-02-30 10:00', '2026栏目：标题-来源.md'), MissingDateError);
+  assert.throws(() => extractDate('内容无日期', '栏目：标题-来源.md'), MissingDateError);
+});
+
+test('buildArticleMetadata records exact sha256 and lossless archive path', () => {
+  const bytes = Buffer.from('更新时间:2026-09-24 19:09\n内容', 'utf8');
+  const meta = buildArticleMetadata('2026百科：标题-来源.md', bytes, '2026');
+  assert.equal(meta.originalName, '2026百科：标题-来源.md');
+  assert.equal(meta.archivedPath, 'content/archive/2026/2026百科：标题-来源.md');
+  assert.equal(meta.title, '标题');
+  assert.equal(meta.source, '来源');
+  assert.equal(meta.date, '2026-09-24');
+  assert.equal(meta.sha256, sha256Hex(bytes));
+  assert.equal(meta.size, bytes.length);
+});
