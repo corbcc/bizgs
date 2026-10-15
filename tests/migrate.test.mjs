@@ -76,3 +76,21 @@ test('migrateContent refuses to clobber differing archived content unless force 
   const conflictResult = await migrateContent({ rootDir: dir, year: '2026', force: true });
   assert.equal(conflictResult.migrated, 1);
 });
+
+test('inspectYearArticles validates year and reports skipped files', async (t) => {
+  const { dir } = await makeFixture();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await assert.rejects(() => inspectYearArticles(dir, '26'), ContentArchiveError);
+  const info = await inspectYearArticles(dir, '2026');
+  assert.equal(info.articles.length, 2);
+  assert.equal(info.skipped, 1);
+});
+
+test('migrateContent handles an empty directory gracefully', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bizgs-empty-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const result = await migrateContent({ rootDir: dir, year: '2026' });
+  assert.equal(result.migrated, 0);
+  assert.equal(result.manifest.total, 0);
+  assert.ok(Array.isArray(result.manifest.articles));
+});
