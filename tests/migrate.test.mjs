@@ -60,3 +60,19 @@ test('migrateContent is idempotent on re-run and dry-run does not mutate files',
   assert.equal(second.manifest.total, 2);
   assert.equal(second.skipped, 1);
 });
+
+test('migrateContent refuses to clobber differing archived content unless force is set', async (t) => {
+  const { dir } = await makeFixture();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const name = '2026栏目甲：标题一-来源A.md';
+  await migrateContent({ rootDir: dir, year: '2026', force: true });
+  // Restore a root article with new bytes to simulate a conflict.
+  await writeFile(join(dir, name), '更新时间:2026-10-01 00:00\n修改后内容\n', 'utf8');
+  await writeFile(join(dir, 'content', 'archive', '2026', '2026栏目乙：标题二-来源B.md'),
+    await readFile(join(dir, 'content', 'archive', '2026', '2026栏目乙：标题二-来源B.md')));
+
+  await assert.rejects(() => migrateContent({ rootDir: dir, year: '2026' }), DestinationConflictError);
+  const conflictResult = await migrateContent({ rootDir: dir, year: '2026', force: true });
+  assert.equal(conflictResult.migrated, 1);
+});
