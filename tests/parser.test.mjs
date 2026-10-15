@@ -23,3 +23,15 @@ test('parseArticleName uses the last dash when the title contains dashes', () =>
     source: '得物问答',
   });
 });
+
+test('parseArticleName rejects malformed names', () => {
+  for (const name of ['notes.txt', '无分隔符.md', '：标题-来源.md', '栏目：-来源.md', '栏目：标题-.md']) {
+    assert.throws(() => parseArticleName(name), InvalidArticleNameError, name);
+  }
+});
+
+test('extractDate prefers 更新时间 over fallback sources', () => {
+  assert.equal(extractDate('正文\n更新时间:2026-09-24 19:09\n', '2026栏目：标题-来源.md'), '2026-09-24');
+  assert.equal(extractDate('---\ndate: 2025-11-02\n---\n', '2026栏目：标题-来源.md'), '2025-11-02');
+  assert.equal(extractDate('无日期', '2026栏目：标题-来源.md'), '2026-01-01');
+});
