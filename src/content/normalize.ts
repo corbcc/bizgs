@@ -57,3 +57,21 @@ export function normalizeDate(year: string, month: string, day: string): string 
   }
   return `${year}-${month}-${day}`;
 }
+
+/** Convert a text fragment into a lowercase, RFC-3986-friendly slug segment. */
+export function slugify(value: string): string {
+  const normalized = normalizeWhitespace(normalizeDigits(value.normalize('NFKC'))).toLowerCase();
+  const segments: string[] = [];
+  let buffer = '';
+
+  for (const ch of normalized) {
+    if (/[\p{L}\p{N}]/u.test(ch)) {
+      buffer += ch;
+    } else if (buffer) {
+      segments.push(buffer);
+      buffer = '';
+    }
+  }
+  if (buffer) segments.push(buffer);
+  return segments.join('-');
+}
