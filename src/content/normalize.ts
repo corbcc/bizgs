@@ -35,3 +35,25 @@ export function normalizeFileName(fileName: string): string {
 }
 
 /** Normalize a single metadata field: digits to ASCII, whitespace collapsed. */
+export function normalizeField(value: string): string {
+  return normalizeWhitespace(normalizeDigits(value));
+}
+
+/**
+ * Validate and normalize a `YYYY-MM-DD` calendar date.
+ * Returns `null` for out-of-range or impossible dates (e.g. 2026-02-30).
+ */
+export function normalizeDate(year: string, month: string, day: string): string | null {
+  if (!/^\d{4}$/.test(year) || !/^\d{2}$/.test(month) || !/^\d{2}$/.test(day)) {
+    return null;
+  }
+  const y = Number(year);
+  const m = Number(month);
+  const d = Number(day);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const probe = new Date(Date.UTC(y, m - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d) {
+    return null;
+  }
+  return `${year}-${month}-${day}`;
+}
