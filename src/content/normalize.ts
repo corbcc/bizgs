@@ -75,3 +75,20 @@ export function slugify(value: string): string {
   if (buffer) segments.push(buffer);
   return segments.join('-');
 }
+
+/** Build a deterministic slug from date, title and source. */
+export function buildStableSlug(date: string, title: string, source: string): string {
+  const parts = [date, slugify(title), slugify(source)].filter(Boolean);
+  return parts.join('-');
+}
+
+/**
+ * Disambiguate duplicate base slugs deterministically (`-2`, `-3`, ...)
+ * in the order articles are processed.
+ */
+export function uniqueSlug(base: string, used: ReadonlySet<string>): string {
+  if (!used.has(base)) return base;
+  let suffix = 2;
+  while (used.has(`${base}-${suffix}`)) suffix += 1;
+  return `${base}-${suffix}`;
+}
