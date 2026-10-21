@@ -38,3 +38,37 @@ export interface ParseArticleOptions {
   /** Slugs already assigned; duplicates get a deterministic `-2`, `-3` suffix. */
   usedSlugs?: ReadonlySet<string>;
 }
+
+/**
+ * Parse `栏目：标题-来源.md` into its components.
+ * The column precedes the first `：`/`:`; the source follows the last `-`;
+ * the title spans everything between them.
+ */
+export function parseArticleName(fileName: string): ParsedArticleName {
+  if (!fileName.endsWith('.md')) {
+    throw new InvalidArticleNameError(fileName, 'expected a .md extension');
+  }
+  const stem = normalizeDigits(fileName.slice(0, -3)).trim();
+  if (!stem) {
+    throw new InvalidArticleNameError(fileName, 'empty file stem');
+  }
+
+  const colonIndex = stem.search(/[：:]/);
+  if (colonIndex <= 0 || colonIndex === stem.length - 1) {
+    throw new InvalidArticleNameError(fileName, 'missing or empty "：" column separator');
+  }
+  const column = normalizeField(stem.slice(0, colonIndex));
+  const rest = stem.slice(colonIndex + 1).trim();
+
+  const dashIndex = rest.lastIndexOf('-');
+  if (dashIndex <= 0 || dashIndex === rest.length - 1) {
+    throw new InvalidArticleNameError(fileName, 'missing or empty "-" source separator');
+  }
+  const title = normalizeField(rest.slice(0, dashIndex));
+  const source = normalizeField(rest.slice(dashIndex + 1));
+
+  if (!column || !title || !source) {
+    throw new InvalidArticleNameError(fileName, 'empty column, title or source');
+  }
+  return { column, title, source };
+}
