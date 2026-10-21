@@ -124,7 +124,7 @@ export async function migrateContent(options: MigrationOptions): Promise<Migrati
     generatedAt: new Date().toISOString(),
     archiveRoot: DEFAULT_ARCHIVE_ROOT,
     total: articles.length,
-    articles,
+    articles: articles.map(articleToRecord),
   };
 
   if (dryRun) {
