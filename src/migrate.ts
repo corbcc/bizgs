@@ -35,7 +35,8 @@ export async function inspectYearArticles(
     throw new ContentArchiveError('ROOT_READ_FAILED', `Cannot read directory "${root}"`, cause);
   }
 
-  const articles: ArticleMetadata[] = [];
+  const articles: Article[] = [];
+  const usedSlugs = new Set<string>();
   let skipped = 0;
   const mdFiles = entries
     .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
