@@ -1,5 +1,11 @@
 import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import {
+  DEFAULT_ARCHIVE_ROOT,
+  parseArticle,
+  sha256Hex,
+} from './content/parser.ts';
+import { normalizeFileName } from './content/normalize.ts';
 import { ContentArchiveError, DestinationConflictError } from './errors.ts';
 import { buildArticleMetadata, normalizeFileName, sha256Hex } from './parser.ts';
 import type { ArticleMetadata, ContentManifest, MigrationOptions, MigrationResult } from './types.ts';
