@@ -28,6 +28,13 @@ export class MissingDateError extends ContentArchiveError {
   }
 }
 
+/** Raised when YAML-style front matter is malformed. */
+export class InvalidFrontmatterError extends ContentArchiveError {
+  constructor(reason: string) {
+    super('INVALID_FRONTMATTER', `Invalid front matter: ${reason}`);
+  }
+}
+
 /** Raised when a destination file already exists with different bytes. */
 export class DestinationConflictError extends ContentArchiveError {
   constructor(destination: string, reason: string) {
