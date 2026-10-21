@@ -120,7 +120,7 @@ export async function migrateContent(options: MigrationOptions): Promise<Migrati
   const archiveDir = join(root, DEFAULT_ARCHIVE_ROOT, year);
 
   const manifest: ContentManifest = {
-    schemaVersion: 1,
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
     generatedAt: new Date().toISOString(),
     archiveRoot: DEFAULT_ARCHIVE_ROOT,
     total: articles.length,
