@@ -51,7 +51,9 @@ export async function inspectYearArticles(
     const bytes = await readFile(join(root, name)).catch((cause) => {
       throw new ContentArchiveError('ARTICLE_READ_FAILED', `Cannot read "${name}"`, cause);
     });
-    articles.push(buildArticleMetadata(name, bytes, year, archiveRoot));
+    const article = parseArticle({ fileName: name, bytes, year, archiveRoot, usedSlugs });
+    usedSlugs.add(article.slug);
+    articles.push(article);
   }
   return { articles, skipped };
 }
