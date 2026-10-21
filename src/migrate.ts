@@ -7,7 +7,7 @@ import {
 } from './content/parser.ts';
 import { normalizeFileName } from './content/normalize.ts';
 import { ContentArchiveError, DestinationConflictError } from './errors.ts';
-import { buildArticleMetadata, normalizeFileName, sha256Hex } from './parser.ts';
+import { articleToRecord, type Article } from './models/article.ts';
 import type { ArticleMetadata, ContentManifest, MigrationOptions, MigrationResult } from './types.ts';
 
 export const DEFAULT_ARCHIVE_ROOT = 'content/archive';
