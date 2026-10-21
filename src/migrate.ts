@@ -108,7 +108,7 @@ async function assertIdentical(destination: string, bytes: Buffer): Promise<void
 
 /**
  * Losslessly move all `<year>*.md` root articles into `content/archive/<year>/`
- * and generate `content/manifest.json` with original name, title, source, date and hash.
+ * and generate `content/manifest.json` with unified Article records.
  */
 export async function migrateContent(options: MigrationOptions): Promise<MigrationResult> {
   const { rootDir, dryRun = false, force = false, log } = options;
