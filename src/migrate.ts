@@ -10,7 +10,7 @@ import { ContentArchiveError, DestinationConflictError } from './errors.ts';
 import { articleToRecord, type Article } from './models/article.ts';
 import type { ArticleMetadata, ContentManifest, MigrationOptions, MigrationResult } from './types.ts';
 
-export const DEFAULT_ARCHIVE_ROOT = 'content/archive';
+export { DEFAULT_ARCHIVE_ROOT };
 export const MANIFEST_PATH = 'content/manifest.json';
 
 function assertYear(year: string): void {
