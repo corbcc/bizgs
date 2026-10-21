@@ -108,3 +108,37 @@ function stripQuotes(value: string): string {
 }
 
 /** Extract `YYYY-MM-DD` from front matter, `更新时间:`, or a leading year token. */
+export function extractDate(content: string, fileName: string): string {
+  const { fields, body } = parseFrontmatter(content);
+  const updateMatch = body.match(/更新时间\s*[:：]\s*(\d{4})-(\d{1,2})-(\d{1,2})/);
+  const frontMatterDate = fields.date;
+  const nameMatch = normalizeDigits(fileName).match(/^(\d{4})/);
+
+  let year: string;
+  let month: string;
+  let day: string;
+  if (frontMatterDate) {
+    const parts = frontMatterDate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (!parts) throw new MissingDateError(fileName);
+    [, year, month, day] = parts;
+  } else if (updateMatch) {
+    [, year, month, day] = updateMatch;
+  } else if (nameMatch) {
+    [year] = nameMatch;
+    month = '01';
+    day = '01';
+  } else {
+    throw new MissingDateError(fileName);
+  }
+
+  const padded = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  const valid = normalizeDate(year, month.padStart(2, '0'), day.padStart(2, '0'));
+  if (!valid) throw new MissingDateError(fileName);
+  return padded === valid ? valid : valid;
+}
+
+export function sha256Hex(data: Buffer | string): string {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+/** Build a complete, validated Article record from raw file bytes. */
