@@ -142,3 +142,48 @@ export function sha256Hex(data: Buffer | string): string {
 }
 
 /** Build a complete, validated Article record from raw file bytes. */
+export function parseArticle(options: ParseArticleOptions): Article {
+  const { fileName, bytes, usedSlugs } = options;
+  const archiveRoot = options.archiveRoot ?? DEFAULT_ARCHIVE_ROOT;
+  const parsed = parseArticleName(fileName);
+  const content = bytes.toString('utf8');
+  const { fields } = parseFrontmatter(content);
+  const date = extractDate(content, fileName);
+  const year = options.year ?? date.slice(0, 4);
+  const archivedName = normalizeFileName(fileName);
+  const baseSlug = buildStableSlug(
+    date,
+    fields.title || parsed.title,
+    fields.source || parsed.source,
+  );
+  const slug = usedSlugs ? uniqueSlug(baseSlug, usedSlugs) : baseSlug;
+
+  return createArticle({
+    slug,
+    originalName: fileName,
+    archivedPath: `${archiveRoot.replace(/\/+$/, '')}/${year}/${archivedName}`,
+    column: fields.column || parsed.column,
+    title: fields.title || parsed.title,
+    source: fields.source || parsed.source,
+    date,
+    year,
+    sha256: sha256Hex(bytes),
+    size: bytes.length,
+    frontmatter: fields,
+  });
+}
+
+/**
+ * Backward-compatible bridge: build an Article from original bytes and pick
+ * only the legacy metadata fields when needed by migration consumers.
+ */
+export function buildArticleMetadata(
+  originalName: string,
+  bytes: Buffer,
+  year: string,
+  archiveRoot = DEFAULT_ARCHIVE_ROOT,
+): Article {
+  return parseArticle({ fileName: originalName, bytes, year, archiveRoot });
+}
+
+export { normalizeFileName };
