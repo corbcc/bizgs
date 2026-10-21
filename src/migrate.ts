@@ -58,6 +58,41 @@ export async function inspectYearArticles(
   return { articles, skipped };
 }
 
+/** Load previously recorded articles so re-runs keep a cumulative manifest. */
+async function loadExistingArticles(manifestPath: string): Promise<Article[]> {
+  const raw = await readFile(manifestPath, 'utf8').catch(() => null);
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new ContentArchiveError('MANIFEST_READ_FAILED', `Cannot parse "${MANIFEST_PATH}"`);
+  }
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as ContentManifest).articles)) {
+    throw new ContentArchiveError('MANIFEST_READ_FAILED', `Invalid manifest structure in "${MANIFEST_PATH}"`);
+  }
+  const manifest = parsed as ContentManifest;
+  if (manifest.schemaVersion > MANIFEST_SCHEMA_VERSION) {
+    throw new ContentArchiveError(
+      'MANIFEST_SCHEMA_MISMATCH',
+      `Manifest schema ${manifest.schemaVersion} is newer than supported ${MANIFEST_SCHEMA_VERSION}`,
+    );
+  }
+  return manifest.articles.filter(
+    (item): item is Article =>
+      Boolean(item) && typeof item === 'object' && typeof item.slug === 'string'
+      && typeof item.originalName === 'string' && articleToRecord(item) !== undefined,
+  );
+}
+
+/** Merge newly parsed articles with previously recorded ones deterministically. */
+function mergeArticles(existing: Article[], current: Article[]): Article[] {
+  const bySlug = new Map<string, Article>();
+  for (const item of existing) bySlug.set(item.slug, articleToRecord(item));
+  for (const item of current) bySlug.set(item.slug, articleToRecord(item));
+  return [...bySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug, 'en'));
+}
+
 /** Verify that a destination exists and is byte-identical to `bytes`. */
 async function assertIdentical(destination: string, bytes: Buffer): Promise<void> {
   let existing: Buffer;
