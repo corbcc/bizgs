@@ -12,6 +12,7 @@ import type { ArticleMetadata, ContentManifest, MigrationOptions, MigrationResul
 
 export { DEFAULT_ARCHIVE_ROOT };
 export const MANIFEST_PATH = 'content/manifest.json';
+export const MANIFEST_SCHEMA_VERSION = 2;
 
 function assertYear(year: string): void {
   if (!/^\d{4}$/.test(year)) {
