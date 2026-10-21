@@ -44,7 +44,7 @@ export async function inspectYearArticles(
     .sort((a, b) => a.localeCompare(b, 'zh-CN'));
 
   for (const name of mdFiles) {
-    if (!(name.startsWith(prefix) || name.startsWith(`${year}：`))) {
+    if (!(name.startsWith(year) || name.startsWith(`${year}：`))) {
       skipped += 1;
       continue;
     }
