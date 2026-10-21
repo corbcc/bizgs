@@ -72,3 +72,39 @@ export function parseArticleName(fileName: string): ParsedArticleName {
   }
   return { column, title, source };
 }
+
+/**
+ * Extract a YAML-style front matter block delimited by `---` lines and return
+ * the remaining body. Absent front matter yields an empty field map.
+ */
+export function parseFrontmatter(content: string): ParsedFrontmatter {
+  const normalized = content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  const match = normalized.match(/^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/);
+  if (!match) return { fields: {}, body: normalized };
+
+  const fields: ArticleFrontmatter = {};
+  for (const rawLine of match[1].split('\n')) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const separator = line.indexOf(':');
+    if (separator <= 0) {
+      throw new InvalidFrontmatterError(`Malformed front matter line "${line}"`);
+    }
+    const key = line.slice(0, separator).trim().toLowerCase();
+    if (!key) {
+      throw new InvalidFrontmatterError(`Empty front matter key in "${line}"`);
+    }
+    const value = stripQuotes(line.slice(separator + 1).trim());
+    fields[key] = normalizeField(value);
+  }
+  return { fields, body: normalized.slice(match[0].length) };
+}
+
+function stripQuotes(value: string): string {
+  if (value.length >= 2 && ((value[0] === '"' && value.at(-1) === '"') || (value[0] === "'" && value.at(-1) === "'"))) {
+    return value.slice(1, -1);
+  }
+  return value;
+}
+
+/** Extract `YYYY-MM-DD` from front matter, `更新时间:`, or a leading year token. */
