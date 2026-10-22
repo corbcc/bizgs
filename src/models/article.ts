@@ -77,3 +77,11 @@ export function createArticle(input: Article): Article {
   }
   return record;
 }
+
+/** Return a manifest-safe plain object with canonical field ordering. */
+export function articleToRecord(article: Article): Article {
+  return createArticle({
+    ...article,
+    frontmatter: { ...article.frontmatter },
+  });
+}
