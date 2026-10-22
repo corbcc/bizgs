@@ -33,3 +33,20 @@ export interface Article {
   /** Parsed front matter fields (empty object when absent). */
   frontmatter: ArticleFrontmatter;
 }
+
+/** Field order used when serializing an article into `content/manifest.json`. */
+export const ARTICLE_FIELD_ORDER = [
+  'slug',
+  'originalName',
+  'archivedPath',
+  'column',
+  'title',
+  'source',
+  'date',
+  'year',
+  'sha256',
+  'size',
+  'frontmatter',
+] as const satisfies readonly (keyof Article)[];
+
+/** Validate the invariants of an Article record and return a plain JSON-ready copy. */
