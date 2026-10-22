@@ -1,7 +1,6 @@
 /**
- * Parse `栏目：标题-来源.md` into its components.
- * The source is the text after the last `-` in the stem; the column is the text
- * before the first `：` (or `:`); everything between is the title.
+ * Compatibility facade for the content parser.
+ * Implementation lives in `src/content/parser.ts` and `src/content/normalize.ts`.
  */
 export function parseArticleName(fileName: string): ParsedArticleName {
   if (!fileName.endsWith('.md')) {
