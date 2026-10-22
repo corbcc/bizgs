@@ -50,3 +50,30 @@ export const ARTICLE_FIELD_ORDER = [
 ] as const satisfies readonly (keyof Article)[];
 
 /** Validate the invariants of an Article record and return a plain JSON-ready copy. */
+export function createArticle(input: Article): Article {
+  if (!input.slug || !/^[\p{L}\p{N}](?:[\p{L}\p{N}]|-(?=[\p{L}\p{N}]))*$/u.test(input.slug)) {
+    throw new ContentArchiveError('INVALID_ARTICLE', `Invalid slug "${input.slug}" for "${input.originalName}"`);
+  }
+  if (!input.originalName || !input.title || !input.source || !input.column) {
+    throw new ContentArchiveError('INVALID_ARTICLE', `Missing required article field for "${input.originalName}"`);
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    throw new ContentArchiveError('INVALID_ARTICLE', `Invalid date "${input.date}" for "${input.originalName}"`);
+  }
+  if (!/^\d{4}$/.test(input.year)) {
+    throw new ContentArchiveError('INVALID_ARTICLE', `Invalid year "${input.year}" for "${input.originalName}"`);
+  }
+  if (!/^[a-f0-9]{64}$/.test(input.sha256)) {
+    throw new ContentArchiveError('INVALID_ARTICLE', `Invalid sha256 for "${input.originalName}"`);
+  }
+  if (!Number.isSafeInteger(input.size) || input.size < 0) {
+    throw new ContentArchiveError('INVALID_ARTICLE', `Invalid size ${input.size} for "${input.originalName}"`);
+  }
+
+  const record = {} as Article;
+  for (const key of ARTICLE_FIELD_ORDER) {
+    // Assign field-by-field in canonical order for deterministic JSON output.
+    (record as Record<string, unknown>)[key] = input[key];
+  }
+  return record;
+}
