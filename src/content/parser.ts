@@ -93,6 +93,7 @@ export function parseFrontmatter(content: string, fileName?: string): ParsedFron
   const fields: ArticleFrontmatter = {};
   for (const [index, rawLine] of match[1].split('\n').entries()) {
     const line = rawLine.trim();
+    const lineNumber = blockStart + 1 + index;
     if (!line || line.startsWith('#')) continue;
     const separator = line.indexOf(':');
     if (separator <= 0) {
