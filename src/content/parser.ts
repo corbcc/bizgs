@@ -88,6 +88,7 @@ export function parseFrontmatter(content: string, fileName?: string): ParsedFron
   const normalized = content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const match = normalized.match(/^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/);
   if (!match) return { fields: {}, body: normalized };
+  const blockStart = lineNumberForTextIndex(normalized, match.index);
 
   const fields: ArticleFrontmatter = {};
   for (const rawLine of match[1].split('\n')) {
