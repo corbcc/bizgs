@@ -84,8 +84,8 @@ export function parseArticleName(fileName: string): ParsedArticleName {
  * Extract a YAML-style front matter block delimited by `---` lines and return
  * the remaining body. Absent front matter yields an empty field map.
  */
-export function parseFrontmatter(content: string): ParsedFrontmatter {
-  const normalized = content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+export function parseFrontmatter(content: string, fileName?: string): ParsedFrontmatter {
+  const normalized = content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const match = normalized.match(/^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/);
   if (!match) return { fields: {}, body: normalized };
 
