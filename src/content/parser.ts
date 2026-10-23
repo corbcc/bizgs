@@ -40,6 +40,10 @@ export interface ParseArticleOptions {
   archiveRoot?: string;
   /** Slugs already assigned; duplicates get a deterministic `-2`, `-3` suffix. */
   usedSlugs?: ReadonlySet<string>;
+  /** Inclusive publication date range; defaults to `2000-01-01..<current year>-12-31`. */
+  dateRange?: DateRange;
+  /** When true, reject duplicate base slugs instead of assigning `-2`, `-3` suffixes. */
+  strictDuplicates?: boolean;
 }
 
 /**
