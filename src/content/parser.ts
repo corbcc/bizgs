@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
 import { InvalidArticleNameError, InvalidFrontmatterError, MissingDateError } from '../errors.ts';
+import { ERROR_CODES, ValidationError } from '../core/errors.ts';
+import { decodeUtf8, lineNumberForTextIndex } from '../core/validation/encoding.ts';
+import { validateDate, validateIdentifierPath, type DateRange } from '../core/validation/index.ts';
 import { createArticle, type Article, type ArticleFrontmatter } from '../models/article.ts';
 import {
   buildStableSlug,
