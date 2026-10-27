@@ -108,3 +108,39 @@ export class ContentArchiveError extends Error {
     });
   }
 }
+
+/** Error raised by any of the core validation rules. */
+export class ValidationError extends ContentArchiveError {
+  constructor(code: ErrorCode, message: string, options: StructuredErrorOptions = {}) {
+    super(code, message, { severity: 'error', ...options });
+  }
+}
+
+/** Normalize any thrown value into a structured issue. */
+export function errorToIssue(
+  error: unknown,
+  defaults: ErrorLocation & { code?: ErrorCode; severity?: IssueSeverity } = {},
+): ValidationIssue {
+  if (error instanceof ContentArchiveError) {
+    return error.toIssue({
+      ...(defaults.file !== undefined && error.file === undefined ? { file: defaults.file } : {}),
+      ...(defaults.field !== undefined && error.field === undefined ? { field: defaults.field } : {}),
+      ...(defaults.line !== undefined && error.line === undefined ? { line: defaults.line } : {}),
+    });
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  const nodeCode = (error as { code?: unknown } | null)?.code;
+  const code = defaults.code ?? (
+    typeof nodeCode === 'string' && nodeCode in ERROR_CODES
+      ? (nodeCode as ErrorCode)
+      : ERROR_CODES.UNKNOWN_ERROR
+  );
+  return {
+    code,
+    message,
+    severity: defaults.severity ?? 'error',
+    ...(defaults.file !== undefined ? { file: defaults.file } : {}),
+    ...(defaults.field !== undefined ? { field: defaults.field } : {}),
+    ...(defaults.line !== undefined ? { line: defaults.line } : {}),
+  };
+}
