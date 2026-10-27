@@ -97,7 +97,11 @@ export function parseFrontmatter(content: string, fileName?: string): ParsedFron
     if (!line || line.startsWith('#')) continue;
     const separator = line.indexOf(':');
     if (separator <= 0) {
-      throw new InvalidFrontmatterError(`Malformed front matter line "${line}"`);
+      throw new InvalidFrontmatterError(`Malformed front matter line "${line}"`, {
+        ...(fileName ? { file: fileName } : {}),
+        field: 'frontmatter',
+        line: lineNumber,
+      });
     }
     const key = line.slice(0, separator).trim().toLowerCase();
     if (!key) {
