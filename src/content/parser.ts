@@ -105,7 +105,11 @@ export function parseFrontmatter(content: string, fileName?: string): ParsedFron
     }
     const key = line.slice(0, separator).trim().toLowerCase();
     if (!key) {
-      throw new InvalidFrontmatterError(`Empty front matter key in "${line}"`);
+      throw new InvalidFrontmatterError(`Empty front matter key in "${line}"`, {
+        ...(fileName ? { file: fileName } : {}),
+        field: 'frontmatter',
+        line: lineNumber,
+      });
     }
     const value = stripQuotes(line.slice(separator + 1).trim());
     fields[key] = normalizeField(value);
