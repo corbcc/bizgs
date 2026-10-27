@@ -136,7 +136,7 @@ export function extractDate(content: string, fileName: string): string {
   let day: string;
   if (frontMatterDate) {
     const parts = frontMatterDate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-    if (!parts) throw new MissingDateError(fileName);
+    if (!parts) throw new MissingDateError(fileName, 1);
     [, year, month, day] = parts;
   } else if (updateMatch) {
     [, year, month, day] = updateMatch;
