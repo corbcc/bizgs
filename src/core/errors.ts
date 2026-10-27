@@ -144,3 +144,27 @@ export function errorToIssue(
     ...(defaults.line !== undefined ? { line: defaults.line } : {}),
   };
 }
+
+/** Render a single issue as `file:line: field [CODE] message`. */
+export function formatIssue(issue: ValidationIssue): string {
+  const prefix: string[] = [];
+  if (issue.file) prefix.push(issue.line ? `${issue.file}:${issue.line}` : issue.file);
+  if (issue.field) prefix.push(issue.field);
+  const location = prefix.length > 0 ? `${prefix.join(': ')}: ` : '';
+  return `${location}[${issue.code}] ${issue.message}`;
+}
+
+/** Render multiple issues as newline-separated lines, optionally truncating. */
+export function formatIssues(issues: readonly ValidationIssue[], max?: number): string {
+  const shown = max !== undefined && max >= 0 ? issues.slice(0, max) : issues;
+  const lines = shown.map(formatIssue);
+  if (max !== undefined && issues.length > shown.length) {
+    lines.push(`... and ${issues.length - shown.length} more issue(s)`);
+  }
+  return lines.join('\n');
+}
+
+/** Type guard for structured archive errors. */
+export function isContentArchiveError(error: unknown): error is ContentArchiveError {
+  return error instanceof ContentArchiveError;
+}
