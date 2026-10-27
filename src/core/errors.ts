@@ -55,3 +55,56 @@ export interface StructuredErrorOptions extends ErrorLocation {
 }
 
 /** Base error for all content-archiving failures, carrying structured location data. */
+export class ContentArchiveError extends Error {
+  readonly code: ErrorCode;
+  readonly file?: string;
+  readonly field?: string;
+  readonly line?: number;
+  readonly severity: IssueSeverity;
+  readonly details?: Record<string, string | number | boolean | null>;
+  readonly cause?: unknown;
+
+  constructor(code: ErrorCode | string, message: string, options: StructuredErrorOptions = {}) {
+    super(message);
+    this.name = new.target.name;
+    this.code = (code in ERROR_CODES ? code : ERROR_CODES.UNKNOWN_ERROR) as ErrorCode;
+    this.file = options.file;
+    this.field = options.field;
+    this.line = options.line;
+    this.severity = options.severity ?? 'error';
+    this.details = options.details;
+    this.cause = options.cause;
+  }
+
+  /** Convert this error into a serializable lint/validation issue. */
+  toIssue(overrides: Partial<ValidationIssue> = {}): ValidationIssue {
+    const issue: ValidationIssue = {
+      code: this.code,
+      message: this.message,
+      severity: this.severity,
+      ...(this.file !== undefined ? { file: this.file } : {}),
+      ...(this.field !== undefined ? { field: this.field } : {}),
+      ...(this.line !== undefined ? { line: this.line } : {}),
+      ...(this.details !== undefined ? { details: { ...this.details } } : {}),
+      ...overrides,
+    };
+    return issue;
+  }
+
+  /** Return a copy of this error with additional location information. */
+  withLocation(location: ErrorLocation): this {
+    const Ctor = this.constructor as new (
+      code: ErrorCode | string,
+      message: string,
+      options: StructuredErrorOptions,
+    ) => this;
+    return new Ctor(this.code, this.message, {
+      file: location.file ?? this.file,
+      field: location.field ?? this.field,
+      line: location.line ?? this.line,
+      severity: this.severity,
+      details: this.details,
+      cause: this.cause,
+    });
+  }
+}
