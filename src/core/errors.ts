@@ -30,3 +30,28 @@ export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 export type IssueSeverity = 'error' | 'warning';
 
 /** Location metadata attached to a structured error or lint issue. */
+export interface ErrorLocation {
+  /** File path relevant to the issue (repository-relative when available). */
+  file?: string;
+  /** Field name, using dot notation for nested fields (e.g. `frontmatter.date`). */
+  field?: string;
+  /** 1-based line number in `file`, when the issue can be pinned to a line. */
+  line?: number;
+}
+
+/** Structured, JSON-serializable diagnostic emitted by validation and linting. */
+export interface ValidationIssue extends ErrorLocation {
+  code: ErrorCode;
+  message: string;
+  severity: IssueSeverity;
+  /** Additional machine-readable context (expected/actual values, etc.). */
+  details?: Record<string, string | number | boolean | null>;
+}
+
+export interface StructuredErrorOptions extends ErrorLocation {
+  severity?: IssueSeverity;
+  details?: Record<string, string | number | boolean | null>;
+  cause?: unknown;
+}
+
+/** Base error for all content-archiving failures, carrying structured location data. */
