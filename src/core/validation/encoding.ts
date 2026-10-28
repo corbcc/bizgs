@@ -1,0 +1,29 @@
+/**
+ * Byte-level encoding checks for archived Markdown content.
+ *
+ * Only UTF-8 (with or without BOM) is supported for lossless archiving;
+ * UTF-16/UTF-32 BOMs and invalid UTF-8 byte sequences are rejected so that
+ * no content is silently corrupted by `Buffer.toString('utf8')`.
+ */
+
+import { ValidationError, type ErrorLocation } from '../errors.ts';
+
+export const SUPPORTED_ENCODINGS = ['utf-8'] as const;
+export type SupportedEncoding = (typeof SUPPORTED_ENCODINGS)[number];
+
+/** A decoded file with its normalized text and line-start offsets. */
+export interface DecodedContent {
+  encoding: SupportedEncoding;
+  text: string;
+  hasBom: boolean;
+  /** Byte offset of the first line of each 1-based line (index 0 = line 1). */
+  lineByteOffsets: number[];
+}
+
+const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf]);
+const UTF16LE_BOM = Buffer.from([0xff, 0xfe]);
+const UTF16BE_BOM = Buffer.from([0xfe, 0xff]);
+const UTF32LE_BOM = Buffer.from([0xff, 0xfe, 0x00, 0x00]);
+const UTF32BE_BOM = Buffer.from([0x00, 0x00, 0xfe, 0xff]);
+
+/** Strict UTF-8 validation using the WHATWG TextDecoder API. */
