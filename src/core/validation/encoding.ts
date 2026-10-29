@@ -27,3 +27,25 @@ const UTF32LE_BOM = Buffer.from([0xff, 0xfe, 0x00, 0x00]);
 const UTF32BE_BOM = Buffer.from([0x00, 0x00, 0xfe, 0xff]);
 
 /** Strict UTF-8 validation using the WHATWG TextDecoder API. */
+export function isUtf8(bytes: Buffer): boolean {
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Detect known unsupported BOMs and return their label, or null. */
+export function detectUnsupportedBom(bytes: Buffer): string | null {
+  if (bytes.subarray(0, 4).equals(UTF32LE_BOM)) return 'UTF-32LE';
+  if (bytes.subarray(0, 4).equals(UTF32BE_BOM)) return 'UTF-32BE';
+  if (bytes.subarray(0, 2).equals(UTF16LE_BOM)) return 'UTF-16LE';
+  if (bytes.subarray(0, 2).equals(UTF16BE_BOM)) return 'UTF-16BE';
+  return null;
+}
+
+/**
+ * Verify that `bytes` is valid UTF-8 (BOM allowed) and return normalized text.
+ * Throws `UNSUPPORTED_ENCODING` with the offending byte offset on failure.
+ */
