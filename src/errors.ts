@@ -34,8 +34,12 @@ export class InvalidArticleNameError extends ContentArchiveError {
 
 /** Raised when a publication date cannot be extracted from an article. */
 export class MissingDateError extends ContentArchiveError {
-  constructor(fileName: string) {
-    super('MISSING_DATE', `No publication date found in "${fileName}"`);
+  constructor(fileName: string, line?: number) {
+    super(
+      ERROR_CODES.MISSING_DATE,
+      `No publication date found in "${fileName}"`,
+      { file: fileName, field: 'date', line },
+    );
   }
 }
 
