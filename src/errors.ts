@@ -25,7 +25,7 @@ import { ERROR_CODES, ContentArchiveError, type ErrorLocation, type StructuredEr
 export class InvalidArticleNameError extends ContentArchiveError {
   constructor(fileName: string, reason: string, line?: number) {
     super(
-      'INVALID_ARTICLE_NAME',
+      ERROR_CODES.INVALID_ARTICLE_NAME,
       `Cannot parse article metadata from "${fileName}": ${reason}`,
     );
   }
