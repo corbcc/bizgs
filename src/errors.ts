@@ -23,7 +23,7 @@ import { ERROR_CODES, ContentArchiveError, type ErrorLocation, type StructuredEr
 
 /** Raised when an article file name cannot be parsed into column/title/source. */
 export class InvalidArticleNameError extends ContentArchiveError {
-  constructor(fileName: string, reason: string) {
+  constructor(fileName: string, reason: string, line?: number) {
     super(
       'INVALID_ARTICLE_NAME',
       `Cannot parse article metadata from "${fileName}": ${reason}`,
