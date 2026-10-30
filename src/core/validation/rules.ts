@@ -165,3 +165,36 @@ export function validateArticleRecord(
   }
   return issues;
 }
+
+/** Track unique identifiers and report deterministic duplicate-ID errors. */
+export class DuplicateIdTracker {
+  private readonly seen = new Set<string>();
+
+  constructor(private readonly location: ErrorLocation = {}) {}
+
+  /** Register `id`; returns a structured `DUPLICATE_ID` issue when duplicated. */
+  check(id: string, location: ErrorLocation = {}): ValidationIssue | null {
+    if (!this.seen.has(id)) {
+      this.seen.add(id);
+      return null;
+    }
+    return new ValidationError(
+      'DUPLICATE_ID',
+      `Duplicate identifier "${id}"`,
+      {
+        ...this.location,
+        ...location,
+        field: location.field ?? 'slug',
+        details: { id },
+      },
+    ).toIssue();
+  }
+
+  has(id: string): boolean {
+    return this.seen.has(id);
+  }
+
+  get size(): number {
+    return this.seen.size;
+  }
+}
