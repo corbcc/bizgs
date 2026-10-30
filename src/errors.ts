@@ -19,13 +19,7 @@ export type {
   ValidationIssue,
 } from './core/errors.ts';
 
-  constructor(code: string, message: string, cause?: unknown) {
-    super(message);
-    this.name = new.target.name;
-    this.code = code;
-    this.cause = cause;
-  }
-}
+import { ERROR_CODES, ContentArchiveError, type ErrorLocation, type StructuredErrorOptions } from './core/errors.ts';
 
 /** Raised when an article file name cannot be parsed into column/title/source. */
 export class InvalidArticleNameError extends ContentArchiveError {
