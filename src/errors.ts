@@ -1,7 +1,23 @@
-/** Base error for all content-archiving failures. */
-export class ContentArchiveError extends Error {
-  readonly code: string;
-  readonly cause?: unknown;
+/**
+ * Compatibility facade for structured errors.
+ * Implementation lives in `src/core/errors.ts`.
+ */
+export {
+  ERROR_CODES,
+  ContentArchiveError,
+  ValidationError,
+  errorToIssue,
+  formatIssue,
+  formatIssues,
+  isContentArchiveError,
+} from './core/errors.ts';
+export type {
+  ErrorCode,
+  ErrorLocation,
+  IssueSeverity,
+  StructuredErrorOptions,
+  ValidationIssue,
+} from './core/errors.ts';
 
   constructor(code: string, message: string, cause?: unknown) {
     super(message);
