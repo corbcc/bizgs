@@ -89,3 +89,23 @@ export function decodeUtf8(bytes: Buffer, location: ErrorLocation = {}): Decoded
 }
 
 /** Compute the 1-based line number for a byte offset inside a UTF-8 buffer. */
+export function lineNumberForByteOffset(bytes: Buffer, offset: number): number {
+  let line = 1;
+  const limit = Math.min(offset, bytes.length);
+  for (let i = 0; i < limit; i += 1) {
+    if (bytes[i] === 0x0a) line += 1;
+  }
+  return line;
+}
+
+/** Return the 1-based line number of a substring index in normalized text. */
+export function lineNumberForTextIndex(text: string, index: number): number {
+  let line = 1;
+  const limit = Math.min(Math.max(index, 0), text.length);
+  for (let i = 0; i < limit; i += 1) {
+    if (text.charCodeAt(i) === 0x0a) line += 1;
+  }
+  return line;
+}
+
+/** Locate the first byte that cannot start a valid UTF-8 sequence. */
