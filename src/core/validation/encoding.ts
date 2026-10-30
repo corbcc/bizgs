@@ -109,3 +109,43 @@ export function lineNumberForTextIndex(text: string, index: number): number {
 }
 
 /** Locate the first byte that cannot start a valid UTF-8 sequence. */
+function findFirstInvalidUtf8Offset(bytes: Buffer): number {
+  let i = 0;
+  while (i < bytes.length) {
+    const b0 = bytes[i];
+    if (b0 < 0x80) {
+      i += 1;
+      continue;
+    }
+    let length = 0;
+    let minSecond = 0x80;
+    let maxSecond = 0xbf;
+    if (b0 >= 0xc2 && b0 <= 0xdf) length = 2;
+    else if (b0 === 0xe0) { length = 3; minSecond = 0xa0; }
+    else if (b0 >= 0xe1 && b0 <= 0xec) length = 3;
+    else if (b0 === 0xed) { length = 3; maxSecond = 0x9f; }
+    else if (b0 >= 0xee && b0 <= 0xef) length = 3;
+    else if (b0 === 0xf0) { length = 4; minSecond = 0x90; }
+    else if (b0 >= 0xf1 && b0 <= 0xf3) length = 4;
+    else if (b0 === 0xf4) { length = 4; maxSecond = 0x8f; }
+    else return i;
+
+    if (i + length > bytes.length) return i;
+    const b1 = bytes[i + 1];
+    if (b1 < minSecond || b1 > maxSecond) return i + 1;
+    for (let j = 2; j < length; j += 1) {
+      const bj = bytes[i + j];
+      if (bj < 0x80 || bj > 0xbf) return i + j;
+    }
+    i += length;
+  }
+  return bytes.length;
+}
+
+function buildLineByteOffsets(bytes: Buffer): number[] {
+  const offsets = [0];
+  for (let i = 0; i < bytes.length; i += 1) {
+    if (bytes[i] === 0x0a) offsets.push(i + 1);
+  }
+  return offsets;
+}
