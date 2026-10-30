@@ -45,8 +45,11 @@ export class MissingDateError extends ContentArchiveError {
 
 /** Raised when YAML-style front matter is malformed. */
 export class InvalidFrontmatterError extends ContentArchiveError {
-  constructor(reason: string) {
-    super('INVALID_FRONTMATTER', `Invalid front matter: ${reason}`);
+  constructor(reason: string, location: ErrorLocation = {}) {
+    super(ERROR_CODES.INVALID_FRONTMATTER, `Invalid front matter: ${reason}`, {
+      field: 'frontmatter',
+      ...location,
+    });
   }
 }
 
