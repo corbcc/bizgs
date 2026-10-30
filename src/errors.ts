@@ -27,6 +27,7 @@ export class InvalidArticleNameError extends ContentArchiveError {
     super(
       ERROR_CODES.INVALID_ARTICLE_NAME,
       `Cannot parse article metadata from "${fileName}": ${reason}`,
+      { file: fileName, field: 'originalName', line },
     );
   }
 }
