@@ -42,3 +42,49 @@ export interface ValidateArticleOptions extends ErrorLocation {
   /** Optional column used to derive the file name when `file` is absent. */
   strictIdentifierPath?: boolean;
 }
+
+/** Assert a required string field is present and non-blank. */
+export function requireField(
+  value: unknown,
+  field: string,
+  location: ErrorLocation = {},
+): string {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new ValidationError(
+      'MISSING_REQUIRED_FIELD',
+      `Required field "${field}" is missing or empty`,
+      { ...location, field, details: { field } },
+    );
+  }
+  return value;
+}
+
+/** Validate a `YYYY-MM-DD` calendar date and the allowed inclusive range. */
+export function validateDate(
+  date: unknown,
+  location: ErrorLocation = {},
+  dateRange: DateRange = defaultDateRange(),
+): string {
+  const value = requireField(date, 'date', location);
+  const parts = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const normalized = parts ? normalizeDate(parts[1], parts[2], parts[3]) : null;
+  if (!normalized || normalized !== value) {
+    throw new ValidationError('INVALID_DATE', `Invalid date "${value}"; expected YYYY-MM-DD`, {
+      ...location,
+      field: 'date',
+      details: { actual: value, expected: 'YYYY-MM-DD' },
+    });
+  }
+  if (normalized < dateRange.min || normalized > dateRange.max) {
+    throw new ValidationError(
+      'DATE_OUT_OF_RANGE',
+      `Date "${normalized}" is outside allowed range ${dateRange.min}..${dateRange.max}`,
+      {
+        ...location,
+        field: 'date',
+        details: { actual: normalized, min: dateRange.min, max: dateRange.max },
+      },
+    );
+  }
+  return normalized;
+}
