@@ -55,7 +55,7 @@ export class InvalidFrontmatterError extends ContentArchiveError {
 
 /** Raised when a destination file already exists with different bytes. */
 export class DestinationConflictError extends ContentArchiveError {
-  constructor(destination: string, reason: string) {
+  constructor(destination: string, reason: string, cause?: unknown) {
     super(
       'DESTINATION_CONFLICT',
       `Archive destination "${destination}" conflicts: ${reason}`,
