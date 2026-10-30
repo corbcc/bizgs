@@ -88,3 +88,80 @@ export function validateDate(
   }
   return normalized;
 }
+
+/** Validate all required fields and invariants of an Article-like record. */
+export function validateArticleRecord(
+  record: Record<string, unknown>,
+  options: ValidateArticleOptions = {},
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const file = options.file ?? (typeof record.originalName === 'string' ? record.originalName : undefined);
+  const location: ErrorLocation = { file, line: options.line };
+
+  for (const field of REQUIRED_ARTICLE_FIELDS) {
+    const value = record[field];
+    if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) {
+      issues.push(new ValidationError(
+        'MISSING_REQUIRED_FIELD',
+        `Required field "${field}" is missing or empty`,
+        { ...location, field, details: { field } },
+      ).toIssue());
+    }
+  }
+  if (issues.length > 0) return issues;
+
+  const slug = record.slug as string;
+  try {
+    if (!/^[\p{L}\p{N}](?:[\p{L}\p{N}]|-(?=[\p{L}\p{N}]))*$/u.test(slug)) {
+      throw new ValidationError('INVALID_ARTICLE', `Invalid slug "${slug}"`, {
+        ...location,
+        field: 'slug',
+      });
+    }
+  } catch (error) {
+    if (error instanceof ValidationError) issues.push(error.toIssue());
+  }
+
+  try {
+    validateIdentifierPath(slug, { ...location, field: 'slug' });
+  } catch (error) {
+    if (error instanceof ValidationError) issues.push(error.toIssue());
+  }
+
+  try {
+    validateDate(record.date, { ...location, field: 'date' }, options.dateRange);
+  } catch (error) {
+    if (error instanceof ValidationError) issues.push(error.toIssue());
+  }
+
+  const year = record.year as string;
+  if (!/^\d{4}$/.test(year) || (typeof record.date === 'string' && year !== record.date.slice(0, 4))) {
+    issues.push(new ValidationError(
+      'INVALID_ARTICLE',
+      `Year "${year}" does not match date "${String(record.date)}"`,
+      { ...location, field: 'year' },
+    ).toIssue());
+  }
+
+  if (options.strictIdentifierPath !== false) {
+    try {
+      validateIdentifierPath(record.archivedPath as string, { ...location, field: 'archivedPath' });
+    } catch (error) {
+      if (error instanceof ValidationError) issues.push(error.toIssue());
+    }
+  }
+
+  if (!/^[a-f0-9]{64}$/.test(String(record.sha256))) {
+    issues.push(new ValidationError('INVALID_ARTICLE', 'Invalid sha256 digest', {
+      ...location,
+      field: 'sha256',
+    }).toIssue());
+  }
+  if (!Number.isSafeInteger(record.size) || (record.size as number) < 0) {
+    issues.push(new ValidationError('INVALID_ARTICLE', `Invalid size ${String(record.size)}`, {
+      ...location,
+      field: 'size',
+    }).toIssue());
+  }
+  return issues;
+}
