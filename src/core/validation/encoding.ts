@@ -49,3 +49,43 @@ export function detectUnsupportedBom(bytes: Buffer): string | null {
  * Verify that `bytes` is valid UTF-8 (BOM allowed) and return normalized text.
  * Throws `UNSUPPORTED_ENCODING` with the offending byte offset on failure.
  */
+export function decodeUtf8(bytes: Buffer, location: ErrorLocation = {}): DecodedContent {
+  const bom = detectUnsupportedBom(bytes);
+  if (bom) {
+    throw new ValidationError(
+      'UNSUPPORTED_ENCODING',
+      `Unsupported encoding "${bom}"; expected UTF-8`,
+      {
+        ...location,
+        line: 1,
+        details: { expected: 'utf-8', actual: bom },
+      },
+    );
+  }
+
+  const hasBom = bytes.subarray(0, 3).equals(UTF8_BOM);
+  const payload = hasBom ? bytes.subarray(3) : bytes;
+  if (!isUtf8(payload)) {
+    const offset = findFirstInvalidUtf8Offset(payload);
+    throw new ValidationError(
+      'UNSUPPORTED_ENCODING',
+      `Invalid UTF-8 byte sequence at byte offset ${offset}`,
+      {
+        ...location,
+        line: lineNumberForByteOffset(payload, offset),
+        details: { expected: 'utf-8', actual: 'invalid-utf8', byteOffset: offset },
+      },
+    );
+  }
+
+  const decoded = new TextDecoder('utf-8', { fatal: true }).decode(payload);
+  const text = decoded.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  return {
+    encoding: 'utf-8',
+    text,
+    hasBom,
+    lineByteOffsets: buildLineByteOffsets(payload),
+  };
+}
+
+/** Compute the 1-based line number for a byte offset inside a UTF-8 buffer. */
