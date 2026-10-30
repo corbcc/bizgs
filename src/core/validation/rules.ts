@@ -198,3 +198,14 @@ export class DuplicateIdTracker {
     return this.seen.size;
   }
 }
+
+/** Convenience factory for structured issues outside the core rules. */
+export function makeIssue(
+  code: keyof typeof ERROR_CODES,
+  message: string,
+  location: ErrorLocation & { severity?: 'error' | 'warning' } = {},
+): ValidationIssue {
+  return new ValidationError(code, message, location).toIssue({
+    ...(location.severity ? { severity: location.severity } : {}),
+  });
+}
