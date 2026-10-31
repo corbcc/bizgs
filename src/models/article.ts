@@ -85,7 +85,10 @@ export function createArticle(input: Article): Article {
     );
   }
   if (!/^[a-f0-9]{64}$/.test(input.sha256)) {
-    throw new ContentArchiveError('INVALID_ARTICLE', `Invalid sha256 for "${input.originalName}"`);
+    throw new ValidationError(ERROR_CODES.INVALID_ARTICLE, `Invalid sha256 for "${input.originalName}"`, {
+      ...location,
+      field: 'sha256',
+    });
   }
   if (!Number.isSafeInteger(input.size) || input.size < 0) {
     throw new ContentArchiveError('INVALID_ARTICLE', `Invalid size ${input.size} for "${input.originalName}"`);
