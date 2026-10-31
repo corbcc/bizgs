@@ -59,6 +59,7 @@ export class DestinationConflictError extends ContentArchiveError {
     super(
       ERROR_CODES.DESTINATION_CONFLICT,
       `Archive destination "${destination}" conflicts: ${reason}`,
+      { file: destination, field: 'archivedPath', cause },
     );
   }
 }
