@@ -57,7 +57,7 @@ export class InvalidFrontmatterError extends ContentArchiveError {
 export class DestinationConflictError extends ContentArchiveError {
   constructor(destination: string, reason: string, cause?: unknown) {
     super(
-      'DESTINATION_CONFLICT',
+      ERROR_CODES.DESTINATION_CONFLICT,
       `Archive destination "${destination}" conflicts: ${reason}`,
     );
   }
