@@ -65,7 +65,7 @@ export function stripInvisibleCharacters(value: string): string {
 
 /** Normalize a file name for portable archive paths without altering other characters. */
 export function normalizeFileName(fileName: string): string {
-  return normalizeDigits(fileName);
+  return normalizeDigits(stripInvisibleCharacters(fileName));
 }
 
 /** Normalize a single metadata field: digits to ASCII, whitespace collapsed. */
