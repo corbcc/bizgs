@@ -63,3 +63,8 @@ export class DestinationConflictError extends ContentArchiveError {
     );
   }
 }
+
+/** Backward-compatible options adapter for legacy callers. */
+export function legacyErrorOptions(options: StructuredErrorOptions = {}): StructuredErrorOptions {
+  return { ...options };
+}
