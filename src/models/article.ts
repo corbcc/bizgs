@@ -1,4 +1,5 @@
-import { ContentArchiveError } from '../errors.ts';
+import { ERROR_CODES, ValidationError } from '../core/errors.ts';
+import { validateDate, validateIdentifierPath } from '../core/validation/index.ts';
 
 /** Scalar values supported by YAML-style front matter fields. */
 export type FrontmatterValue = string | number | boolean | null;
