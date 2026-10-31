@@ -70,7 +70,55 @@ export function normalizeFileName(fileName: string): string {
 
 /** Normalize a single metadata field: digits to ASCII, whitespace collapsed. */
 export function normalizeField(value: string): string {
-  return normalizeWhitespace(normalizeDigits(value));
+  return normalizeWhitespace(normalizeDigits(stripInvisibleCharacters(value)));
+}
+
+/** Case/punctuation-insensitive key used to detect duplicate titles and sources. */
+export function canonicalComparisonKey(value: string): string {
+  return normalizePunctuation(stripInvisibleCharacters(value)).toLowerCase();
+}
+
+/** Detect characters that are unsafe in a portable archive file name. */
+export function findUnsafeFileNameChars(fileName: string): string[] {
+  const unsafe = new Set<string>();
+  for (const ch of fileName) {
+    const cp = ch.codePointAt(0)!;
+    if (cp < 0x20 || cp === 0x7f || ch === '/' || ch === '\\' || ch === ':' || ch === '*'
+      || ch === '?' || ch === '"' || ch === '<' || ch === '>' || ch === '|'
+      || (cp >= 0x200b && cp <= 0x200f) || (cp >= 0x202a && cp <= 0x202e)) {
+      unsafe.add(ch);
+    }
+  }
+  return [...unsafe];
+}
+
+/** Returns true when `value` contains both fullwidth and ASCII punctuation variants. */
+export function hasMixedPunctuation(value: string): boolean {
+  const fullwidth = /[：；，。！？（）【】《》－—－＿／＋＝“”‘’]/.test(value);
+  const ascii = /[:;,!.?()\[\]<>_\/+="']/.test(value);
+  return fullwidth && ascii;
+}
+
+/**
+ * Normalize CRLF/CR line endings to LF and strip a leading UTF-8 BOM.
+ * Returns metadata about the transformations for diagnostic warnings.
+ */
+export function normalizeTextEncoding(text: string): {
+  text: string;
+  hadBom: boolean;
+  hadCrLf: boolean;
+  hadLoneCr: boolean;
+} {
+  const hadBom = text.startsWith('\uFEFF');
+  const hadCrLf = text.includes('\r\n');
+  const hadLoneCr = hadCrLf ? /[^\r]\r(?!\n)/.test(text) : text.includes('\r');
+  const stripped = hadBom ? text.slice(1) : text;
+  return {
+    text: stripped.replace(/\r\n/g, '\n').replace(/\r/g, '\n'),
+    hadBom,
+    hadCrLf,
+    hadLoneCr,
+  };
 }
 
 /**
