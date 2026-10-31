@@ -67,8 +67,12 @@ export function createArticle(input: Article): Article {
       );
     }
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
-    throw new ContentArchiveError('INVALID_ARTICLE', `Invalid date "${input.date}" for "${input.originalName}"`);
+
+  if (!/^[\p{L}\p{N}](?:[\p{L}\p{N}]|-(?=[\p{L}\p{N}]))*$/u.test(input.slug)) {
+    throw new ValidationError(ERROR_CODES.INVALID_ARTICLE, `Invalid slug "${input.slug}" for "${input.originalName}"`, {
+      ...location,
+      field: 'slug',
+    });
   }
   if (!/^\d{4}$/.test(input.year)) {
     throw new ContentArchiveError('INVALID_ARTICLE', `Invalid year "${input.year}" for "${input.originalName}"`);
