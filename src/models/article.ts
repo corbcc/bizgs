@@ -91,7 +91,10 @@ export function createArticle(input: Article): Article {
     });
   }
   if (!Number.isSafeInteger(input.size) || input.size < 0) {
-    throw new ContentArchiveError('INVALID_ARTICLE', `Invalid size ${input.size} for "${input.originalName}"`);
+    throw new ValidationError(ERROR_CODES.INVALID_ARTICLE, `Invalid size ${input.size} for "${input.originalName}"`, {
+      ...location,
+      field: 'size',
+    });
   }
 
   const record = {} as Article;
