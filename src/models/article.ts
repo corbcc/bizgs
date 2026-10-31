@@ -74,8 +74,15 @@ export function createArticle(input: Article): Article {
       field: 'slug',
     });
   }
-  if (!/^\d{4}$/.test(input.year)) {
-    throw new ContentArchiveError('INVALID_ARTICLE', `Invalid year "${input.year}" for "${input.originalName}"`);
+  validateIdentifierPath(input.slug, { ...location, field: 'slug' });
+  validateIdentifierPath(input.archivedPath, { ...location, field: 'archivedPath' });
+  validateDate(input.date, { ...location, field: 'date' });
+  if (!/^\d{4}$/.test(input.year) || input.year !== input.date.slice(0, 4)) {
+    throw new ValidationError(
+      ERROR_CODES.INVALID_ARTICLE,
+      `Invalid year "${input.year}" for "${input.originalName}"`,
+      { ...location, field: 'year' },
+    );
   }
   if (!/^[a-f0-9]{64}$/.test(input.sha256)) {
     throw new ContentArchiveError('INVALID_ARTICLE', `Invalid sha256 for "${input.originalName}"`);
