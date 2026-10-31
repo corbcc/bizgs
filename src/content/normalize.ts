@@ -29,6 +29,40 @@ export function normalizeWhitespace(value: string): string {
   return value.replace(/[\s\u00a0\u3000]+/g, ' ').trim();
 }
 
+/** Map Unicode punctuation variants (fullwidth, CJK, curly quotes) to ASCII equivalents. */
+const PUNCTUATION_MAP: Record<string, string> = {
+  '：': ':', '；': ';', '，': ',', '。': '.', '！': '!', '？': '?',
+  '（': '(', '）': ')', '【': '[', '】': ']', '《': '<', '》': '>',
+  '－': '-', '—': '-', '–': '-', 'ー': '-', '−': '-', '﹣': '-',
+  '＿': '_', '／': '/', '＼': '\\', '＋': '+', '＝': '=',
+  '“': '"', '”': '"', '‘': "'", '’': "'", '·': '.', '•': '-',
+  '　': ' ',
+};
+
+/**
+ * Canonicalize punctuation to ASCII for comparison keys (never for archive paths).
+ * Keeps Unicode letters and digits intact so CJK titles remain readable.
+ */
+export function normalizePunctuation(value: string): string {
+  let result = '';
+  for (const ch of normalizeDigits(value.normalize('NFKC'))) {
+    result += PUNCTUATION_MAP[ch] ?? ch;
+  }
+  return normalizeWhitespace(result);
+}
+
+/** Strip Unicode format/control characters (zero-width joiners, BOM, bidi marks). */
+export function stripInvisibleCharacters(value: string): string {
+  return Array.from(value, (ch) => {
+    const cp = ch.codePointAt(0)!;
+    if (cp === 0xfeff || (cp >= 0x200b && cp <= 0x200f) || (cp >= 0x202a && cp <= 0x202e)
+      || (cp >= 0x2060 && cp <= 0x206f) || cp === 0x00ad || cp === 0x061c) {
+      return '';
+    }
+    return ch;
+  }).join('');
+}
+
 /** Normalize a file name for portable archive paths without altering other characters. */
 export function normalizeFileName(fileName: string): string {
   return normalizeDigits(fileName);
