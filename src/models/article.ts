@@ -52,11 +52,20 @@ export const ARTICLE_FIELD_ORDER = [
 
 /** Validate the invariants of an Article record and return a plain JSON-ready copy. */
 export function createArticle(input: Article): Article {
-  if (!input.slug || !/^[\p{L}\p{N}](?:[\p{L}\p{N}]|-(?=[\p{L}\p{N}]))*$/u.test(input.slug)) {
-    throw new ContentArchiveError('INVALID_ARTICLE', `Invalid slug "${input.slug}" for "${input.originalName}"`);
-  }
-  if (!input.originalName || !input.title || !input.source || !input.column) {
-    throw new ContentArchiveError('INVALID_ARTICLE', `Missing required article field for "${input.originalName}"`);
+  const location = { file: input.originalName };
+
+  const required: readonly (keyof Article)[] = [
+    'slug', 'originalName', 'archivedPath', 'column', 'title', 'source', 'date', 'year', 'sha256',
+  ];
+  for (const field of required) {
+    const value = input[field];
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      throw new ValidationError(
+        ERROR_CODES.MISSING_REQUIRED_FIELD,
+        `Required field "${field}" is missing or empty for "${input.originalName}"`,
+        { ...location, field, details: { field } },
+      );
+    }
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
     throw new ContentArchiveError('INVALID_ARTICLE', `Invalid date "${input.date}" for "${input.originalName}"`);
