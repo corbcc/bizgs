@@ -156,3 +156,18 @@ export async function quarantineArticle(
   }
   return entry;
 }
+
+/** List all quarantine entries for a given year bucket. */
+export async function listQuarantinedArticles(
+  options: Omit<QuarantineOptions, 'now'>,
+): Promise<QuarantineEntry[]> {
+  const { rootDir, year = 'unknown', quarantineRoot = DEFAULT_QUARANTINE_ROOT } = options;
+  const reportPath = safeResolve(resolve(rootDir), `${quarantineRoot}/${year}/${QUARANTINE_REPORT_NAME}`);
+  const report = await loadQuarantineReport(reportPath);
+  return report.entries;
+}
+
+/**
+ * Restore a quarantined file to its original location (lossless byte copy)
+ * and remove its entry from the sidecar report.
+ */
