@@ -171,3 +171,53 @@ export async function listQuarantinedArticles(
  * Restore a quarantined file to its original location (lossless byte copy)
  * and remove its entry from the sidecar report.
  */
+export async function restoreQuarantinedArticle(
+  originalName: string,
+  options: Omit<QuarantineOptions, 'now'>,
+): Promise<string> {
+  const { rootDir, year = 'unknown', quarantineRoot = DEFAULT_QUARANTINE_ROOT } = options;
+  const root = resolve(rootDir);
+  const reportPath = safeResolve(root, `${quarantineRoot}/${year}/${QUARANTINE_REPORT_NAME}`);
+  const report = await loadQuarantineReport(reportPath);
+  const index = report.entries.findIndex((entry) => entry.originalName === originalName
+    || entry.quarantinedPath.endsWith(`/${originalName}`));
+  if (index < 0) {
+    throw new ValidationError(
+      ERROR_CODES.QUARANTINE_RESTORE_FAILED,
+      `No quarantined entry found for "${originalName}"`,
+      { file: originalName, field: 'originalName' },
+    );
+  }
+  const entry = report.entries[index];
+  const sourceAbs = safeResolve(root, entry.quarantinedPath);
+  const destAbs = safeResolve(root, entry.originalPath);
+  try {
+    const bytes = await readFile(sourceAbs);
+    await mkdir(resolve(destAbs, '..'), { recursive: true });
+    await writeFile(destAbs, bytes);
+    await rm(sourceAbs, { force: true });
+  } catch (cause) {
+    throw new ValidationError(
+      ERROR_CODES.QUARANTINE_RESTORE_FAILED,
+      `Cannot restore "${originalName}" to "${entry.originalPath}"`,
+      { file: entry.quarantinedPath, field: 'originalPath', cause },
+    );
+  }
+  report.entries.splice(index, 1);
+  report.generatedAt = new Date().toISOString();
+  await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  return entry.originalPath;
+}
+
+/** List year buckets that contain a valid quarantine report. */
+export async function listQuarantineYears(rootDir: string, quarantineRoot = DEFAULT_QUARANTINE_ROOT): Promise<string[]> {
+  const bucketRoot = safeResolve(resolve(rootDir), quarantineRoot);
+  const entries = await readdir(bucketRoot, { withFileTypes: true }).catch(() => []);
+  const years: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const reportPath = join(bucketRoot, entry.name, QUARANTINE_REPORT_NAME);
+    if (await readFile(reportPath, 'utf8').then(() => true, () => false)) years.push(entry.name);
+  }
+  return years.sort();
+}
