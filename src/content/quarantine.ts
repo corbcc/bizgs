@@ -38,3 +38,46 @@ export interface QuarantineReport {
 }
 
 /** Options for isolating a single invalid file. */
+export interface QuarantineOptions {
+  /** Absolute repository root. */
+  rootDir: string;
+  /** Year bucket (default: `unknown`). */
+  year?: string;
+  /** Quarantine root relative to `rootDir` (default: `content/quarantine`). */
+  quarantineRoot?: string;
+  /** ISO timestamp override for deterministic tests. */
+  now?: Date;
+}
+
+/** Validate a repository-relative path stays inside `rootDir`. */
+function safeResolve(rootDir: string, relativePath: string): string {
+  const root = resolve(rootDir);
+  const target = resolve(root, relativePath);
+  if (target !== root && !target.startsWith(`${root}${sep}`)) {
+    throw new ValidationError(
+      ERROR_CODES.PATH_TRAVERSAL,
+      `Quarantine path "${relativePath}" escapes repository root`,
+      { field: 'quarantinedPath', details: { value: relativePath } },
+    );
+  }
+  return target;
+}
+
+/** Return the POSIX-style relative path for a file under `rootDir`. */
+function relativeTo(rootDir: string, absolutePath: string): string {
+  return resolve(absolutePath).slice(resolve(rootDir).length + 1).split(sep).join('/');
+}
+
+/** Build a collision-free quarantine destination name for an original file. */
+function quarantineFileName(originalName: string, used: ReadonlySet<string>): string {
+  const base = basename(originalName);
+  if (!used.has(base)) return base;
+  const dot = base.lastIndexOf('.');
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  const ext = dot > 0 ? base.slice(dot) : '';
+  let suffix = 2;
+  while (used.has(`${stem}-${suffix}${ext}`)) suffix += 1;
+  return `${stem}-${suffix}${ext}`;
+}
+
+/** Load an existing quarantine report, tolerating missing or malformed files. */
