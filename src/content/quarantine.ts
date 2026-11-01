@@ -81,3 +81,78 @@ function quarantineFileName(originalName: string, used: ReadonlySet<string>): st
 }
 
 /** Load an existing quarantine report, tolerating missing or malformed files. */
+export async function loadQuarantineReport(reportPath: string): Promise<QuarantineReport> {
+  const raw = await readFile(reportPath, 'utf8').catch(() => null);
+  if (!raw) return { schemaVersion: 1, year: 'unknown', generatedAt: new Date().toISOString(), entries: [] };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new ValidationError(
+      ERROR_CODES.QUARANTINE_RESTORE_FAILED,
+      `Cannot parse quarantine report "${reportPath}"`,
+      { file: reportPath, field: 'quarantineReport' },
+    );
+  }
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as QuarantineReport).entries)) {
+    throw new ValidationError(
+      ERROR_CODES.QUARANTINE_RESTORE_FAILED,
+      `Invalid quarantine report structure in "${reportPath}"`,
+      { file: reportPath, field: 'quarantineReport' },
+    );
+  }
+  return parsed as QuarantineReport;
+}
+
+/** Move an invalid file into the quarantine directory and record its diagnostics. */
+export async function quarantineArticle(
+  originalPath: string,
+  issues: readonly ValidationIssue[],
+  options: QuarantineOptions,
+): Promise<QuarantineEntry> {
+  const { rootDir, year = 'unknown', quarantineRoot = DEFAULT_QUARANTINE_ROOT, now = new Date() } = options;
+  const root = resolve(rootDir);
+  const sourceAbs = safeResolve(root, originalPath);
+  const bucketRel = `${quarantineRoot}/${year}`;
+  const bucketAbs = safeResolve(root, bucketRel);
+  const reportPath = join(bucketAbs, QUARANTINE_REPORT_NAME);
+
+  const existing = await loadQuarantineReport(reportPath);
+  const used = new Set(existing.entries.map((entry) => basename(entry.quarantinedPath)));
+  const destName = quarantineFileName(basename(sourceAbs), used);
+  const destRel = `${bucketRel}/${destName}`;
+  const destAbs = join(bucketAbs, destName);
+
+  try {
+    await mkdir(bucketAbs, { recursive: true });
+    await rename(sourceAbs, destAbs);
+  } catch (cause) {
+    throw new ValidationError(
+      ERROR_CODES.QUARANTINE_WRITE_FAILED,
+      `Cannot quarantine "${originalPath}" into "${destRel}"`,
+      { file: originalPath, field: 'quarantinedPath', cause },
+    );
+  }
+
+  const entry: QuarantineEntry = {
+    originalPath: relativeTo(root, sourceAbs),
+    originalName: basename(sourceAbs),
+    quarantinedPath: destRel,
+    issues: issues.map((issue) => ({ ...issue })),
+    quarantinedAt: now.toISOString(),
+  };
+  existing.year = year;
+  existing.generatedAt = entry.quarantinedAt;
+  existing.entries.push(entry);
+
+  try {
+    await writeFile(reportPath, `${JSON.stringify(existing, null, 2)}\n`, 'utf8');
+  } catch (cause) {
+    throw new ValidationError(
+      ERROR_CODES.QUARANTINE_WRITE_FAILED,
+      `Cannot update quarantine report "${QUARANTINE_REPORT_NAME}"`,
+      { file: reportPath, field: 'quarantineReport', cause },
+    );
+  }
+  return entry;
+}
