@@ -36,3 +36,30 @@ export interface RawArticleValidationOptions extends ErrorLocation {
 }
 
 /** Result of validating a raw article file. */
+export interface RawArticleValidationResult {
+  issues: ValidationIssue[];
+  /** True when the record must be isolated instead of archived. */
+  quarantine: boolean;
+  /** Normalized text with BOM removed and CRLF converted to LF. */
+  text: string;
+  /** True when the file had a UTF-8 BOM. */
+  hadBom: boolean;
+  /** True when the file contained CRLF or lone CR line endings. */
+  hadCrLf: boolean;
+}
+
+/** Decide whether an issue list requires quarantine. */
+export function shouldQuarantine(issues: readonly ValidationIssue[]): boolean {
+  return issues.some((issue) => issue.severity === 'error');
+}
+
+/** Classify a validation result for callers and reporters. */
+export function quarantineDecision(issues: readonly ValidationIssue[]): QuarantineDecision {
+  if (shouldQuarantine(issues)) return 'quarantine';
+  return issues.length > 0 ? 'accept-with-warnings' : 'accept';
+}
+
+/**
+ * Inspect raw bytes and file name for known boundary cases.
+ * Always returns a result instead of throwing so a single bad file cannot abort a batch.
+ */
