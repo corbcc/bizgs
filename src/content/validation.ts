@@ -63,3 +63,117 @@ export function quarantineDecision(issues: readonly ValidationIssue[]): Quaranti
  * Inspect raw bytes and file name for known boundary cases.
  * Always returns a result instead of throwing so a single bad file cannot abort a batch.
  */
+export function validateRawArticle(
+  fileName: string,
+  bytes: Buffer,
+  options: RawArticleValidationOptions = {},
+): RawArticleValidationResult {
+  const location: ErrorLocation = { file: fileName, ...options };
+  const issues: ValidationIssue[] = [];
+  const maxBytes = options.maxBytes ?? 8 * 1024 * 1024;
+  const pushError = (error: ValidationError): void => {
+    issues.push(error.toIssue({ file: fileName, ...options }));
+  };
+
+  // 1. File name safety and structure.
+  if (!fileName || fileName.trim().length === 0) {
+    pushError(new ValidationError(ERROR_CODES.MALFORMED_FILE_NAME, 'Article file name is empty', {
+      ...location, field: 'originalName',
+    }));
+  } else {
+    const unsafe = findUnsafeFileNameChars(fileName);
+    if (unsafe.length > 0) {
+      pushError(new ValidationError(
+        ERROR_CODES.UNSAFE_FILE_NAME,
+        `Unsafe characters in file name: ${unsafe.map((ch) => `U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`).join(', ')}`,
+        { ...location, field: 'originalName', details: { unsafeChars: unsafe.join('') } },
+      ));
+    }
+    const stem = fileName.replace(/\.md$/i, '');
+    if (!/[：:]/.test(stem) || !/-/.test(stem.split(/[：:]/).slice(1).join(':')) || stem.endsWith('-')
+      || /^[：:]|-[：:]/.test(stem)) {
+      pushError(new ValidationError(
+        ERROR_CODES.MALFORMED_FILE_NAME,
+        `Malformed article file name "${fileName}"; expected 栏目：标题-来源.md`,
+        { ...location, field: 'originalName' },
+      ));
+    }
+  }
+
+  // 2. Empty / oversized files.
+  if (bytes.length === 0) {
+    pushError(new ValidationError(ERROR_CODES.EMPTY_FILE, 'Article file is empty (0 bytes)', {
+      ...location, field: 'content', line: 1, details: { size: 0 },
+    }));
+  } else if (bytes.length > maxBytes) {
+    pushError(new ValidationError(
+      ERROR_CODES.INVALID_ARTICLE,
+      `Article file size ${bytes.length} exceeds limit ${maxBytes}`,
+      { ...location, field: 'size', details: { size: bytes.length, maxBytes } },
+    ));
+  }
+
+  // 3. Encoding / BOM checks.
+  const unsupportedBom = detectUnsupportedBom(bytes);
+  let text = '';
+  let hadBom = false;
+  let hadCrLf = false;
+  if (unsupportedBom) {
+    pushError(new ValidationError(
+      ERROR_CODES.UNSUPPORTED_ENCODING,
+      `Unsupported encoding "${unsupportedBom}"; expected UTF-8`,
+      { ...location, field: 'content', line: 1, details: { expected: 'utf-8', actual: unsupportedBom } },
+    ));
+  } else if (bytes.length > 0) {
+    try {
+      const decoded = decodeUtf8(bytes, { ...location, field: 'content' });
+      hadBom = decoded.hasBom;
+      const normalized = normalizeTextEncoding(decoded.text);
+      text = normalized.text;
+      hadCrLf = normalized.hadCrLf || normalized.hadLoneCr;
+      if (decoded.hasBom) {
+        issues.push(makeWarning(
+          ERROR_CODES.BOM_PRESENT,
+          'UTF-8 BOM detected and stripped for parsing; original bytes preserved',
+          { ...location, field: 'content', line: 1, details: { bytes: 3 } },
+        ));
+      }
+      if (hadCrLf) {
+        issues.push(makeWarning(
+          ERROR_CODES.CRLF_NORMALIZED,
+          'CRLF/CR line endings normalized to LF for parsing; original bytes preserved',
+          { ...location, field: 'content', details: { crlf: normalized.hadCrLf, loneCr: normalized.hadLoneCr } },
+        ));
+      }
+      if (text.trim().length === 0) {
+        pushError(new ValidationError(
+          ERROR_CODES.EMPTY_FILE,
+          'Article contains only whitespace or a BOM',
+          { ...location, field: 'content', line: 1, details: { size: bytes.length } },
+        ));
+      }
+    } catch (error) {
+      if (error instanceof ValidationError) pushError(error);
+      else throw error;
+    }
+  }
+
+  // 4. Source attribution and punctuation hygiene.
+  const source = options.source?.trim();
+  if (source !== undefined && (!source || PLACEHOLDER_SOURCES.has(source.toLowerCase()))) {
+    pushError(new ValidationError(
+      ERROR_CODES.MISSING_SOURCE,
+      `Missing or placeholder publication source "${source || ''}"`,
+      { ...location, field: 'source' },
+    ));
+  }
+  if (hasMixedPunctuation(fileName) || hasMixedPunctuation(text.slice(0, 512))) {
+    issues.push(makeWarning(
+      ERROR_CODES.MIXED_PUNCTUATION,
+      'Mixed fullwidth and ASCII punctuation detected; canonical key used for duplicate checks',
+      { ...location, field: 'title' },
+    ));
+  }
+
+  return { issues, quarantine: shouldQuarantine(issues), text, hadBom, hadCrLf };
+}
