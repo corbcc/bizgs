@@ -177,3 +177,33 @@ export function validateRawArticle(
 
   return { issues, quarantine: shouldQuarantine(issues), text, hadBom, hadCrLf };
 }
+
+/** Track canonical title+source pairs and emit `DUPLICATE_TITLE` diagnostics. */
+export class DuplicateTitleTracker {
+  private readonly seen = new Map<string, string>();
+
+  constructor(private readonly options: { severity?: 'error' | 'warning' } = { severity: 'warning' }) {}
+
+  /** Register a title/source pair; returns an issue when the canonical key repeats. */
+  check(title: string, source: string, location: ErrorLocation = {}): ValidationIssue | null {
+    const key = `${canonicalComparisonKey(title)}::${canonicalComparisonKey(source)}`;
+    const previous = this.seen.get(key);
+    if (previous === undefined) {
+      this.seen.set(key, location.file ?? title);
+      return null;
+    }
+    const severity = this.options.severity ?? 'warning';
+    return {
+      code: ERROR_CODES.DUPLICATE_TITLE,
+      message: `Duplicate title "${title}" (source "${source}"; first seen in "${previous}")`,
+      severity,
+      ...(location.file !== undefined ? { file: location.file } : {}),
+      field: 'title',
+      details: { previous, title, source },
+    };
+  }
+
+  get size(): number {
+    return this.seen.size;
+  }
+}
