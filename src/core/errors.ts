@@ -179,3 +179,39 @@ export function formatIssues(issues: readonly ValidationIssue[], max?: number): 
 export function isContentArchiveError(error: unknown): error is ContentArchiveError {
   return error instanceof ContentArchiveError;
 }
+
+/**
+ * Create a structured, non-fatal warning issue with a stable code and location.
+ * Warnings are suitable for diagnostics that do not quarantine a record.
+ */
+export function makeWarning(
+  code: ErrorCode,
+  message: string,
+  location: ErrorLocation & { details?: ValidationIssue['details'] } = {},
+): ValidationIssue {
+  return {
+    code,
+    message,
+    severity: 'warning',
+    ...(location.file !== undefined ? { file: location.file } : {}),
+    ...(location.field !== undefined ? { field: location.field } : {}),
+    ...(location.line !== undefined ? { line: location.line } : {}),
+    ...(location.details !== undefined ? { details: location.details } : {}),
+  };
+}
+
+/** True when at least one issue has fatal (`error`) severity. */
+export function hasErrors(issues: readonly ValidationIssue[]): boolean {
+  return issues.some((issue) => issue.severity === 'error');
+}
+
+/** Partition issues into fatal errors and recoverable warnings. */
+export function partitionIssues(issues: readonly ValidationIssue[]): {
+  errors: ValidationIssue[];
+  warnings: ValidationIssue[];
+} {
+  return {
+    errors: issues.filter((issue) => issue.severity === 'error'),
+    warnings: issues.filter((issue) => issue.severity === 'warning'),
+  };
+}
