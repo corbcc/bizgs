@@ -88,3 +88,27 @@ export function locationContext(location: ErrorLocation): Record<string, unknown
   if (location.line !== undefined) context.line = location.line;
   return context;
 }
+
+/** Summarize a diagnostic batch into counts and per-code tallies. */
+export function summarizeIssues(issues: readonly ValidationIssue[]): {
+  errors: number;
+  warnings: number;
+  byCode: Record<string, number>;
+} {
+  const byCode: Record<string, number> = {};
+  let errors = 0;
+  let warnings = 0;
+  for (const issue of issues) {
+    if (issue.severity === 'error') errors += 1;
+    else warnings += 1;
+    byCode[issue.code] = (byCode[issue.code] ?? 0) + 1;
+  }
+  return { errors, warnings, byCode };
+}
+
+/** Render an issue list with a summary footer, suitable for lint/CLI output. */
+export function formatDiagnosticReport(issues: readonly ValidationIssue[]): string {
+  if (issues.length === 0) return 'No content issues found.';
+  const { errors, warnings } = summarizeIssues(issues);
+  return `${formatIssues(issues)}\nSummary: ${errors} error(s), ${warnings} warning(s).`;
+}
