@@ -49,3 +49,29 @@ export interface CompiledPolicyRule extends PolicyRuleConfig {
   normalizedPatterns: string[];
   normalizedExceptions: string[];
 }
+
+export interface PolicyFinding {
+  ruleId: string;
+  category: string;
+  severity: PolicySeverity;
+  weight: number;
+  /** `title` or `body`. */
+  field: 'title' | 'body';
+  /** 1-based line number in the original document. */
+  line: number;
+  /** Matched literal text as it appeared in content. */
+  match: string;
+  /** Character column (1-based) of the match within `line`. */
+  column: number;
+  /** Surrounding text excerpt for report readability. */
+  excerpt: string;
+  message: string;
+}
+
+export interface AuditDocument {
+  file: string;
+  title?: string;
+  body: string;
+  /** Optional precomputed severity score contributed by prior stages. */
+  baselineScore?: number;
+}
