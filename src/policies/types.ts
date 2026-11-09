@@ -75,3 +75,29 @@ export interface AuditDocument {
   /** Optional precomputed severity score contributed by prior stages. */
   baselineScore?: number;
 }
+
+export interface DocumentAuditResult {
+  file: string;
+  title: string;
+  score: number;
+  severity: PolicySeverity;
+  findings: PolicyFinding[];
+  /** Number of findings omitted due to `gate.maxFindings`. */
+  truncatedFindings: number;
+  blocked: boolean;
+  /** Human-readable reasons why publication was blocked. */
+  blockReasons: string[];
+  error?: string;
+}
+
+export interface AuditSummary {
+  documents: number;
+  passed: number;
+  blocked: number;
+  failed: number;
+  totalFindings: number;
+  bySeverity: Record<PolicySeverity, number>;
+  byRule: Record<string, number>;
+  maxScore: number;
+  gateEnabled: boolean;
+}
