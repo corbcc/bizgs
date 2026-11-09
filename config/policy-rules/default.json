@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "version": "2026.11.23",
+  "description": "误导性博彩宣称与违规导流内容合规审计规则（可覆盖 patterns / forbidden / gate）",
+  "severityWeights": {
+    "info": 1,
+    "low": 2,
+    "medium": 5,
+    "high": 10,
+    "critical": 20
+  },
+  "gate": {
+    "enabled": true,
+    "blockOnSeverity": "high",
+    "maxScore": 10,
+    "maxFindings": 20
+  },
+  "rules": [
+    {
+      "id": "guaranteed-win",
+      "category": "guaranteed-return",
+      "severity": "critical",
+      "weight": 20,
+      "scope": "both",
+      "title": "必中/包中/百分百中承诺",
+      "rationale": "彩票开奖结果随机，承诺必然中奖属于误导性博彩宣称",
+      "patterns": ["必中", "包中", "百分百中", "100%中", "包赔", "包赚", "稳赚不赔", "稳赢", "稳赚"],
+      "exceptions": ["不保证", "无法保证", "不存在必中", "并非稳赚", "不能承诺"]
+    },
+    {
+      "id": "recovery-claim",
+      "category": "guaranteed-return",
+      "severity": "high",
+      "weight": 10,
+      "scope": "both",
+      "title": "回本/上岸/回血/带赚宣称",
+      "rationale": "以回本、上岸、带赚暗示稳定收益或诱导追损投注",
+      "patterns": ["回本", "上岸", "回血", "带赚", "稳赚", "稳赢", "盈利计划", "包赚"],
+      "exceptions": ["无法回本", "不能回本", "不建议回本", "回本无保证"]
+    },
+    {
+      "id": "official-authorization",
+      "category": "false-authorization",
+      "severity": "critical",
+      "weight": 20,
+      "scope": "both",
+      "title": "官方授权/官网/官方认证冒用",
+      "rationale": "非授权主体冒用官方名义诱导用户信任私彩平台",
+      "patterns": ["官方授权", "官方认证", "官方开奖现场", "官方平台", "官方入口", "官方网站", "官网", "官方邀请码", "官方app", "官方版"],
+      "exceptions": ["非官方", "并非官方", "官方提示", "官方辟谣", "未经官方授权", "官方声明"]
+    },
+    {
+      "id": "authority-endorsement",
+      "category": "false-authorization",
+      "severity": "high",
+      "weight": 10,
+      "scope": "both",
+      "title": "权威背书/正规信誉站台",
+      "rationale": "使用权威或信誉背书为非法博彩导流",
+      "patterns": ["权威认证", "国家认证", "正规信誉", "信誉平台", "绝对信誉", "实力平台", "央视推荐", "官方权威"],
+      "exceptions": ["非权威", "未经权威认证", "并无信誉保障"]
+    },
+    {
+      "id": "predictable-plan",
+      "category": "predictability-claim",
+      "severity": "medium",
+      "weight": 5,
+      "scope": "both",
+      "title": "精准计划/规律/公式预测宣称",
+      "rationale": "暗示彩票开奖可被公式、规律或人工计划稳定预测",
+      "patterns": ["精准计划", "最精准", "精确计划", "内部计划", "开奖规律", "倍投计划", "预测计划", "计划软件", "公式图解", "必出"],
+      "exceptions": ["无法预测", "不存在规律", "并非精准", "不可预测"]
+    },
+    {
+      "id": "mentor-recruitment",
+      "category": "mentor-recruitment",
+      "severity": "medium",
+      "weight": 5,
+      "scope": "both",
+      "title": "导师带单/一对一指导",
+      "rationale": "以导师带单、一对一辅助等话术建立付费或导流关系",
+      "patterns": ["一对一导师", "一对一辅助", "导师带", "金牌导师", "导师计划", "导师团队", "老师一对一", "跟我计划"],
+      "exceptions": ["不要相信导师", "导师不可信", "警惕导师"]
+    },
+    {
+      "id": "deposit-incentive",
+      "category": "financial-incentive",
+      "severity": "critical",
+      "weight": 20,
+      "scope": "body",
+      "title": "首存返利/充值赠送/代理返佣",
+      "rationale": "以存款返利、高额赔率与代理抽成诱导注册充值",
+      "patterns": ["首存", "存款3送", "充值最高返利", "存款笔笔赠送", "代理返佣", "全网最高赔率", "提分秒到", "开户", "注册即送"],
+      "exceptions": []
+    },
+    {
+      "id": "external-gambling-link",
+      "category": "traffic-diversion",
+      "severity": "critical",
+      "weight": 20,
+      "scope": "body",
+      "title": "私彩域名/二维码/微信群导流",
+      "rationale": "包含博彩平台网址、图片或社交群组引流入口",
+      "patterns": ["WWW.77HF.VIP", "WWW.69HF.VIP", "77HF.VIP", "69HF.VIP", "点击开户", "点击进入注册", "微信信誉群", "微信群二维码", "邀请码", "购彩大厅", "welcome大厅"],
+      "exceptions": []
+    },
+    {
+      "id": "gambling-terminology",
+      "category": "gambling-context",
+      "severity": "low",
+      "weight": 2,
+      "scope": "both",
+      "title": "赛车/PK10 博彩关键词",
+      "rationale": "内容涉及极速赛车、PK10 等博彩投注主题",
+      "patterns": ["极速赛车", "pk10", "PK10", "赛车计划", "分分赛车", "一分赛车", "两期", "大小单双", "豹子口诀", "倍投", "下注", "投注"],
+      "exceptions": []
+    }
+  ]
+}
