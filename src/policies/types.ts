@@ -24,3 +24,28 @@ export interface PolicyRuleConfig {
   /** When true, the rule is loaded but skipped during evaluation. */
   disabled?: boolean;
 }
+
+export interface PublishGateConfig {
+  enabled: boolean;
+  /** Lowest severity (or highest score) that blocks publication. */
+  blockOnSeverity: PolicySeverity;
+  maxScore: number;
+  /** Maximum number of findings recorded per document before truncation. */
+  maxFindings: number;
+}
+
+export interface PolicyRuleSet {
+  schemaVersion: number;
+  version: string;
+  description?: string;
+  severityWeights: Record<PolicySeverity, number>;
+  gate: PublishGateConfig;
+  rules: PolicyRuleConfig[];
+}
+
+/** A compiled, validated rule with case-insensitive literal patterns. */
+export interface CompiledPolicyRule extends PolicyRuleConfig {
+  weight: number;
+  normalizedPatterns: string[];
+  normalizedExceptions: string[];
+}
