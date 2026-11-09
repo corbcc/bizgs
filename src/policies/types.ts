@@ -101,3 +101,27 @@ export interface AuditSummary {
   maxScore: number;
   gateEnabled: boolean;
 }
+
+export interface AuditReport {
+  schemaVersion: number;
+  rulesVersion: string;
+  generatedAt: string;
+  gate: PublishGateConfig;
+  summary: AuditSummary;
+  results: DocumentAuditResult[];
+}
+
+export interface AuditOptions {
+  /** Path to a rule set JSON file; defaults to `config/policy-rules/default.json`. */
+  rulesPath?: string;
+  /** Inline rule set overriding `rulesPath`. */
+  ruleSet?: PolicyRuleSet;
+  /** Override publish gate settings for this run. */
+  gate?: Partial<PublishGateConfig>;
+  /** Root directory used to resolve relative rule paths (default: process.cwd()). */
+  rootDir?: string;
+  /** ISO timestamp for deterministic reports. */
+  generatedAt?: string;
+  /** Resolve relative document file names against this directory. */
+  contentDir?: string;
+}
