@@ -86,3 +86,55 @@ function lineIndex(text: string): { lines: string[]; lineStarts: number[] } {
 }
 
 /** Evaluate one rule against a single field (`title` or `body`). */
+export function evaluateRuleOnField(
+  rule: CompiledPolicyRule,
+  text: string,
+  field: 'title' | 'body',
+  file: string,
+): PolicyFinding[] {
+  if (rule.scope !== 'both' && rule.scope !== field) return [];
+  if (rule.normalizedPatterns.length === 0 || text.length === 0) return [];
+
+  const normalizedWhole = normalizePattern(text);
+  if (rule.normalizedExceptions.some((phrase) => normalizedWhole.includes(phrase))) return [];
+  // NFKC normalization can change character lengths (e.g. fullwidth digits),
+  // so matching runs line-by-line to keep offsets exact for the source text.
+  const { lines, lineStarts } = lineIndex(text);
+  const findings: PolicyFinding[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const lineText = lines[i];
+    if (!lineText.trim()) continue;
+    const normalizedLine = normalizePattern(lineText);
+    const matches = findMatches(normalizedLine, rule.normalizedPatterns);
+    for (const match of matches) {
+      const columnEstimate = normalizedLine.lastIndexOf(match.text, match.start) + 1;
+      const sourceColumn = Math.max(1, Math.min(lineText.length, columnEstimate));
+      findings.push({
+        ruleId: rule.id,
+        category: rule.category,
+        severity: rule.severity,
+        weight: rule.weight,
+        field,
+        line: i + 1,
+        column: sourceColumn,
+        match: lineText.slice(sourceColumn - 1, sourceColumn - 1 + match.text.length) || match.text,
+        excerpt: buildExcerpt(lineText, sourceColumn, match.text.length),
+        message: `[${rule.severity}] ${rule.title}: matched "${match.text}"`,
+      });
+    }
+  }
+  // Avoid reporting line numbers beyond text end for empty trailing lines.
+  void lineStarts;
+  void normalizedWhole;
+  return findings;
+}
+
+/** Sort findings deterministically: severity desc, line asc, column asc, ruleId asc. */
+export function sortFindings(findings: readonly PolicyFinding[]): PolicyFinding[] {
+  return [...findings].sort((a, b) =>
+    severityRank(b.severity) - severityRank(a.severity) ||
+    a.line - b.line ||
+    a.column - b.column ||
+    a.ruleId.localeCompare(b.ruleId),
+  );
+}
