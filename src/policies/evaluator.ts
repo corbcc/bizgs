@@ -138,3 +138,48 @@ export function sortFindings(findings: readonly PolicyFinding[]): PolicyFinding[
     a.ruleId.localeCompare(b.ruleId),
   );
 }
+
+/** Aggregate severity weights into a document score. */
+export function computeScore(findings: readonly PolicyFinding[], baselineScore = 0): number {
+  return findings.reduce((total, finding) => total + finding.weight, baselineScore);
+}
+
+/** Derive the effective severity of a document from its findings and score. */
+export function computeSeverity(
+  findings: readonly PolicyFinding[],
+  score: number,
+  weights: Record<PolicySeverity, number> = DEFAULT_SEVERITY_WEIGHTS,
+): PolicySeverity {
+  const severities = findings.map((f) => f.severity);
+  let highest = maxSeverity(severities.length > 0 ? severities : (['info'] as PolicySeverity[]));
+  // A high cumulative score escalates the document even without a single high rule.
+  for (const level of ['critical', 'high', 'medium', 'low', 'info'] as PolicySeverity[]) {
+    if (score >= weights[level] && severityRank(level) > severityRank(highest)) {
+      highest = level;
+    }
+  }
+  return highest;
+}
+
+/** Evaluate whether a document should be blocked from publication. */
+export function evaluateGate(
+  severity: PolicySeverity,
+  score: number,
+  findings: readonly PolicyFinding[],
+  gate: PublishGateConfig,
+): { blocked: boolean; reasons: string[] } {
+  if (!gate.enabled) return { blocked: false, reasons: [] };
+  const reasons: string[] = [];
+  if (severityRank(severity) >= severityRank(gate.blockOnSeverity)) {
+    reasons.push(`severity "${severity}" meets or exceeds block threshold "${gate.blockOnSeverity}"`);
+  }
+  if (score > gate.maxScore) {
+    reasons.push(`score ${score} exceeds gate limit ${gate.maxScore}`);
+  }
+  if (findings.length > gate.maxFindings) {
+    reasons.push(`finding count ${findings.length} exceeds gate limit ${gate.maxFindings}`);
+  }
+  return { blocked: reasons.length > 0, reasons };
+}
+
+/** Evaluate a single document against all compiled rules and the publish gate. */
