@@ -50,3 +50,39 @@ export function findMatches(normalizedText: string, needles: readonly string[]):
   }
   return merged;
 }
+
+/** Map a 0-based character offset back to a 1-based line and column. */
+export function offsetToLineColumn(text: string, offset: number): { line: number; column: number } {
+  let line = 1;
+  let lastBreak = -1;
+  for (let i = 0; i < offset && i < text.length; i += 1) {
+    if (text[i] === '\n') {
+      line += 1;
+      lastBreak = i;
+    }
+  }
+  return { line, column: offset - lastBreak };
+}
+
+/** Build a short readable excerpt around a character range in a single line. */
+export function buildExcerpt(lineText: string, column: number, length: number, radius = 18): string {
+  const start = Math.max(0, column - 1 - radius);
+  const end = Math.min(lineText.length, column - 1 + length + radius);
+  const prefix = start > 0 ? '…' : '';
+  const suffix = end < lineText.length ? '…' : '';
+  return `${prefix}${lineText.slice(start, end).trim()}${suffix}`;
+}
+
+/** Split text into lines while keeping a parallel normalized offset map. */
+function lineIndex(text: string): { lines: string[]; lineStarts: number[] } {
+  const lines = text.split(/\r\n|\r|\n/);
+  const lineStarts: number[] = [];
+  let offset = 0;
+  for (const line of lines) {
+    lineStarts.push(offset);
+    offset += line.length + 1;
+  }
+  return { lines, lineStarts };
+}
+
+/** Evaluate one rule against a single field (`title` or `body`). */
