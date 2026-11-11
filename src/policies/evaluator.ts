@@ -183,3 +183,50 @@ export function evaluateGate(
 }
 
 /** Evaluate a single document against all compiled rules and the publish gate. */
+export function auditDocument(
+  document: AuditDocument,
+  rules: readonly CompiledPolicyRule[],
+  gate: PublishGateConfig,
+  weights: Record<PolicySeverity, number> = DEFAULT_SEVERITY_WEIGHTS,
+): DocumentAuditResult {
+  const all = sortFindings([
+    ...rules.flatMap((rule) => evaluateRuleOnField(rule, document.title ?? '', 'title', document.file)),
+    ...rules.flatMap((rule) => evaluateRuleOnField(rule, document.body, 'body', document.file)),
+  ]);
+  const truncatedFindings = Math.max(0, all.length - gate.maxFindings);
+  const findings = all.slice(0, gate.maxFindings);
+  const score = computeScore(all, document.baselineScore ?? 0);
+  const severity = computeSeverity(findings, score, weights);
+  const { blocked, reasons } = evaluateGate(severity, score, all, gate);
+  return {
+    file: document.file,
+    title: document.title ?? '',
+    score,
+    severity,
+    findings,
+    truncatedFindings,
+    blocked,
+    blockReasons: reasons,
+  };
+}
+
+/** Extract a document title from Markdown `#` heading or first non-empty line. */
+export function extractTitle(text: string, fallbackFileName = ''): string {
+  const lines = text.split(/\r\n|\r|\n/);
+  for (const line of lines) {
+    const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
+    if (heading) return heading[1].trim();
+    if (line.trim()) return line.trim().slice(0, 120);
+  }
+  return fallbackFileName;
+}
+
+/** Map a numeric score to a severity bucket (used by report summaries). */
+export function scoreToSeverity(score: number, weights: Record<PolicySeverity, number> = DEFAULT_SEVERITY_WEIGHTS): PolicySeverity {
+  if (score <= 0) return 'info';
+  return severityFromRank(
+    (['info', 'low', 'medium', 'high', 'critical'] as PolicySeverity[])
+      .filter((level) => score >= weights[level])
+      .reduce((max, level) => Math.max(max, severityRank(level)), 0),
+  );
+}
