@@ -208,3 +208,18 @@ export function compileRuleSet(raw: unknown): { ruleSet: PolicyRuleSet; compiled
   };
   return { ruleSet, compiled };
 }
+
+/** Load and compile a rule set from a JSON file (resolved against `rootDir`). */
+export async function loadPolicyRules(
+  rulesPath: string = DEFAULT_RULES_PATH,
+  rootDir: string = process.cwd(),
+): Promise<{ ruleSet: PolicyRuleSet; compiled: CompiledPolicyRule[] }> {
+  const absolute = resolve(rootDir, rulesPath);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(await readFile(absolute, 'utf8'));
+  } catch (cause) {
+    configError('POLICY_CONFIG_INVALID', `Unable to read policy rules from "${absolute}": ${cause instanceof Error ? cause.message : String(cause)}`, { field: 'rulesPath' });
+  }
+  return compileRuleSet(raw);
+}
