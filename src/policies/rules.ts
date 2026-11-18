@@ -142,3 +142,69 @@ export function compileRule(raw: PolicyRuleConfig, weights: Record<PolicySeverit
     normalizedExceptions: exceptions.map(normalizePattern),
   };
 }
+
+/** Validate a loaded JSON object and compile its rule list. */
+export function compileRuleSet(raw: unknown): { ruleSet: PolicyRuleSet; compiled: CompiledPolicyRule[] } {
+  if (!isRecord(raw)) {
+    configError('POLICY_CONFIG_INVALID', 'Rule set must be a JSON object');
+  }
+  if (raw.schemaVersion !== POLICY_SCHEMA_VERSION) {
+    configError('POLICY_CONFIG_INVALID', `Unsupported policy schemaVersion "${String(raw.schemaVersion)}"; expected ${POLICY_SCHEMA_VERSION}`, { field: 'schemaVersion' });
+  }
+  if (typeof raw.version !== 'string' || raw.version.trim() === '') {
+    configError('POLICY_CONFIG_INVALID', 'Rule set requires a version string', { field: 'version' });
+  }
+  const rawWeights = raw.severityWeights ?? DEFAULT_SEVERITY_WEIGHTS;
+  if (!isRecord(rawWeights)) {
+    configError('POLICY_CONFIG_INVALID', 'severityWeights must be an object', { field: 'severityWeights' });
+  }
+  const severityWeights = { ...DEFAULT_SEVERITY_WEIGHTS };
+  for (const level of SEVERITY_ORDER) {
+    const value = rawWeights[level];
+    if (value === undefined) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      configError('POLICY_CONFIG_INVALID', `severityWeights.${level} must be a finite non-negative number`, { field: `severityWeights.${level}` });
+    }
+    severityWeights[level] = value;
+  }
+
+  const rawGate = raw.gate ?? DEFAULT_GATE;
+  if (!isRecord(rawGate)) {
+    configError('POLICY_CONFIG_INVALID', 'gate must be an object', { field: 'gate' });
+  }
+  const enabled = rawGate.enabled ?? DEFAULT_GATE.enabled;
+  const blockOnSeverity = validateSeverity(rawGate.blockOnSeverity ?? DEFAULT_GATE.blockOnSeverity, 'gate.blockOnSeverity');
+  const maxScore = rawGate.maxScore ?? DEFAULT_GATE.maxScore;
+  const maxFindings = rawGate.maxFindings ?? DEFAULT_GATE.maxFindings;
+  if (typeof enabled !== 'boolean') {
+    configError('POLICY_CONFIG_INVALID', 'gate.enabled must be a boolean', { field: 'gate.enabled' });
+  }
+  if (typeof maxScore !== 'number' || !Number.isFinite(maxScore) || maxScore < 0) {
+    configError('POLICY_CONFIG_INVALID', 'gate.maxScore must be a finite non-negative number', { field: 'gate.maxScore' });
+  }
+  if (!Number.isInteger(maxFindings) || maxFindings < 1) {
+    configError('POLICY_CONFIG_INVALID', 'gate.maxFindings must be a positive integer', { field: 'gate.maxFindings' });
+  }
+  if (!Array.isArray(raw.rules)) {
+    configError('POLICY_CONFIG_INVALID', 'rules must be an array', { field: 'rules' });
+  }
+  const ids = new Set<string>();
+  const compiled: CompiledPolicyRule[] = [];
+  for (let i = 0; i < raw.rules.length; i += 1) {
+    const rule = compileRule(raw.rules[i] as PolicyRuleConfig, severityWeights);
+    if (ids.has(rule.id)) {
+      configError('POLICY_CONFIG_INVALID', `Duplicate rule id "${rule.id}"`, { field: `rules[${i}].id` });
+    }
+    ids.add(rule.id);
+    if (!rule.disabled) compiled.push(rule);
+  }
+  const ruleSet: PolicyRuleSet = {
+    schemaVersion: POLICY_SCHEMA_VERSION,
+    version: raw.version,
+    ...(typeof raw.description === 'string' ? { description: raw.description } : {}),
+    severityWeights,
+    gate: { enabled, blockOnSeverity, maxScore, maxFindings },
+    rules: raw.rules as PolicyRuleConfig[],
+  };
+  return { ruleSet, compiled };
+}
