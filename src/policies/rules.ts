@@ -78,3 +78,67 @@ function validateSeverity(value: unknown, label: string): PolicySeverity {
   return value as PolicySeverity;
 }
 
+function validateStringArray(value: unknown, label: string, required: boolean): string[] {
+  if (value === undefined) {
+    if (required) configError('POLICY_RULE_INVALID', `"${label}" is required`, { field: label });
+    return [];
+  }
+  if (!Array.isArray(value)) {
+    configError('POLICY_RULE_INVALID', `"${label}" must be an array of strings`, { field: label });
+  }
+  const entries: string[] = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const item = value[i];
+    if (typeof item !== 'string' || normalizePattern(item) === '') {
+      configError('POLICY_RULE_INVALID', `"${label}[${i}]" must be a non-empty string`, { field: `${label}[${i}]` });
+    }
+    entries.push(item);
+  }
+  if (required && entries.length === 0) {
+    configError('POLICY_RULE_INVALID', `"${label}" must not be empty`, { field: label });
+  }
+  return entries;
+}
+
+/** Validate and compile a single rule definition. */
+export function compileRule(raw: PolicyRuleConfig, weights: Record<PolicySeverity, number>): CompiledPolicyRule {
+  if (!isRecord(raw)) {
+    configError('POLICY_RULE_INVALID', 'Rule must be an object');
+  }
+  const id = raw.id;
+  if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9_-]*$/i.test(id)) {
+    configError('POLICY_RULE_INVALID', 'Rule "id" must be a non-empty alphanumeric identifier', { field: 'id' });
+  }
+  const category = raw.category;
+  if (typeof category !== 'string' || category.trim() === '') {
+    configError('POLICY_RULE_INVALID', `Rule "${id}" requires a category`, { field: 'category' });
+  }
+  const severity = validateSeverity(raw.severity, `${id}.severity`);
+  const scope = raw.scope;
+  if (typeof scope !== 'string' || !SCOPES.includes(scope as RuleScope)) {
+    configError('POLICY_RULE_INVALID', `Rule "${id}" scope must be one of ${SCOPES.join(', ')}`, { field: 'scope' });
+  }
+  const weight = raw.weight ?? weights[severity];
+  if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) {
+    configError('POLICY_RULE_INVALID', `Rule "${id}" weight must be a finite non-negative number`, { field: 'weight' });
+  }
+  const patterns = validateStringArray(raw.patterns, `${id}.patterns`, true);
+  const exceptions = validateStringArray(raw.exceptions ?? [], `${id}.exceptions`, false);
+  if (typeof raw.title !== 'string' || raw.title.trim() === '') {
+    configError('POLICY_RULE_INVALID', `Rule "${id}" requires a title`, { field: 'title' });
+  }
+  return {
+    ...raw,
+    id,
+    category,
+    severity,
+    scope: scope as RuleScope,
+    weight,
+    patterns,
+    title: raw.title,
+    rationale: typeof raw.rationale === 'string' ? raw.rationale : '',
+    exceptions,
+    normalizedPatterns: patterns.map(normalizePattern),
+    normalizedExceptions: exceptions.map(normalizePattern),
+  };
+}
