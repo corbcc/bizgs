@@ -20,3 +20,25 @@ export interface CacheEntry {
 }
 
 /** On-disk cache format with a whole-file integrity digest. */
+export interface IndexCache {
+  schemaVersion: number;
+  /** Hash of the sorted list of `relativePath:contentHash` pairs. */
+  sourceDigest: string;
+  /** SHA-256 of the canonical JSON of `entries` (excluding this field). */
+  integrityHash: string;
+  entries: Record<string, CacheEntry>;
+}
+
+/** Result of resolving a cache against the current source tree. */
+export interface CacheResolution {
+  /** Cache loaded from disk, or null when absent/corrupt/clean-rebuilt. */
+  cache: IndexCache | null;
+  /** True when the cached digest matches the current source digest. */
+  hit: boolean;
+  /** Structured reason when the cache could not be used. */
+  reason?: 'missing' | 'corrupted' | 'schema-mismatch' | 'digest-mismatch' | 'clean';
+  /** Diagnostic messages collected during cache loading. */
+  warnings: string[];
+}
+
+/** Deterministic index document written for consumers. */
