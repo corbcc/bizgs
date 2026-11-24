@@ -42,3 +42,30 @@ export interface CacheResolution {
 }
 
 /** Deterministic index document written for consumers. */
+export interface ContentIndex {
+  schemaVersion: number;
+  /** SHA-256 of the canonical serialized `articles` array. */
+  indexHash: string;
+  /** SHA-256 of the sorted `relativePath:contentHash` source inventory. */
+  sourceDigest: string;
+  total: number;
+  articles: Article[];
+  /** Deterministic facet counts derived from `articles`. */
+  facets: {
+    years: Record<string, number>;
+    sources: Record<string, number>;
+    columns: Record<string, number>;
+  };
+}
+
+/** Source inventory item discovered on disk. */
+export interface SourceFile {
+  /** Path relative to the repository root, using forward slashes. */
+  relativePath: string;
+  /** SHA-256 hex digest of the exact bytes. */
+  contentHash: string;
+  /** Raw file bytes. */
+  bytes: Buffer;
+}
+
+/** Options for building or updating the deterministic index. */
