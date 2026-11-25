@@ -69,3 +69,34 @@ export interface SourceFile {
 }
 
 /** Options for building or updating the deterministic index. */
+export interface BuildIndexOptions {
+  /** Absolute path to the repository root. */
+  rootDir: string;
+  /** Ignore an existing cache and rebuild every entry. Default: false. */
+  clean?: boolean;
+  /** Do not read or write any cache or index files. Default: false. */
+  dryRun?: boolean;
+  /** Optional logger; defaults to silent. */
+  log?: (message: string) => void;
+}
+
+/** Summary returned by an index build. */
+export interface BuildIndexResult {
+  index: ContentIndex;
+  /** Number of articles whose content or metadata changed or were added. */
+  rebuilt: number;
+  /** Number of entries reused from the cache without re-parsing. */
+  cached: number;
+  /** Number of stale cache entries removed. */
+  evicted: number;
+  /** True if the on-disk cache was discarded and regenerated. */
+  cacheRecovered: boolean;
+  /** True if the on-disk index bytes changed. */
+  indexChanged: boolean;
+  /** Deterministic source digest. */
+  sourceDigest: string;
+  /** SHA-256 of the canonical index payload. */
+  indexHash: string;
+  /** Warnings emitted during cache recovery. */
+  warnings: string[];
+}
