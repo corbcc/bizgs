@@ -95,3 +95,73 @@ export function validateIndex(parsed: unknown, file = INDEX_PATH): ContentIndex 
 }
 
 /** Build a deterministic index document from a sorted article list. */
+export function createIndex(articles: readonly Article[], sourceDigest: string): ContentIndex {
+  const ordered = sortArticles(articles, 'slug', 'asc').map(articleToRecord);
+  return {
+    schemaVersion: INDEX_SCHEMA_VERSION,
+    indexHash: computeIndexHash(ordered),
+    sourceDigest,
+    total: ordered.length,
+    articles: ordered,
+    facets: buildFacets(ordered),
+  };
+}
+
+/** Serialize an index with a stable key order and trailing newline. */
+export function serializeIndex(index: ContentIndex): Buffer {
+  const ordered = {
+    schemaVersion: index.schemaVersion,
+    indexHash: index.indexHash,
+    sourceDigest: index.sourceDigest,
+    total: index.total,
+    facets: index.facets,
+    articles: index.articles,
+  };
+  return Buffer.from(`${JSON.stringify(ordered, null, 2)}\n`, 'utf8');
+}
+
+/** Parse a source Markdown file into a canonical Article using its relative path. */
+function parseSource(source: SourceFile, year?: string): Article {
+  const fileName = source.relativePath.split('/').pop() ?? source.relativePath;
+  return articleToRecord(parseArticle({
+    fileName,
+    bytes: source.bytes,
+    year,
+    archiveRoot: '',
+  }));
+}
+
+/** Resolve cache entries incrementally, reusing unchanged records and evicting stale ones. */
+export function resolveEntries(
+  sources: readonly SourceFile[],
+  cache: IndexCache | null,
+): { entries: Record<string, CacheEntry>; rebuilt: number; cached: number; evicted: number } {
+  const entries: Record<string, CacheEntry> = {};
+  let rebuilt = 0;
+  let cached = 0;
+  let evicted = 0;
+  const currentPaths = new Set(sources.map((source) => source.relativePath));
+
+  if (cache) {
+    for (const key of Object.keys(cache.entries)) {
+      if (!currentPaths.has(key)) evicted += 1;
+    }
+  }
+
+  for (const source of sources) {
+    const prior = cache?.entries[source.relativePath];
+    if (prior && prior.contentHash === source.contentHash) {
+      entries[source.relativePath] = prior;
+      cached += 1;
+      continue;
+    }
+    const article = parseSource(source);
+    entries[source.relativePath] = {
+      contentHash: source.contentHash,
+      recordHash: computeRecordHash(article),
+      article,
+    };
+    rebuilt += 1;
+  }
+  return { entries, rebuilt, cached, evicted };
+}
