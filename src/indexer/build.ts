@@ -185,3 +185,69 @@ function countChangedArticles(index: ContentIndex | null, articles: readonly Art
  * Build or incrementally update the deterministic index and content hash cache.
  * Corrupted caches are recovered automatically; `--clean` ignores prior state.
  */
+export async function buildIndex(options: BuildIndexOptions): Promise<BuildIndexResult> {
+  const { rootDir, clean = false, dryRun = false, log } = options;
+  const root = resolve(rootDir);
+  const cacheDir = join(root, CACHE_DIR);
+  const indexPath = join(root, INDEX_PATH);
+
+  const sources = await discoverSources(root);
+  const sourceDigest = digestSources(sources);
+
+  let cache: IndexCache | null = null;
+  let cacheRecovered = false;
+  const warnings: string[] = [];
+
+  if (!clean && !dryRun) {
+    const resolution = await loadCache(cacheDir, sourceDigest);
+    warnings.push(...resolution.warnings);
+    if (resolution.reason === 'corrupted' || resolution.reason === 'digest-mismatch') {
+      cacheRecovered = true;
+    }
+    cache = resolution.cache;
+  } else if (clean) {
+    cache = null;
+    warnings.push('Clean rebuild requested; ignoring existing cache');
+  }
+
+  const { entries, rebuilt, cached, evicted } = clean
+    ? resolveEntries(sources, null)
+    : resolveEntries(sources, cache);
+
+  const articles = sortArticles(Object.values(entries).map((entry) => entry.article), 'slug', 'asc');
+  const index = createIndex(articles, sourceDigest);
+  const indexBytes = serializeIndex(index);
+
+  let existingBytes: Buffer | null = null;
+  if (!dryRun) {
+    existingBytes = await readFile(indexPath).catch(() => null);
+  }
+  const indexChanged = !existingBytes || sha256Hex(existingBytes) !== sha256Hex(indexBytes);
+
+  if (!dryRun) {
+    await ensureCacheDir(cacheDir);
+    await pruneCacheArtifacts(cacheDir);
+    if (clean || cacheRecovered || rebuilt > 0 || evicted > 0 || !cache) {
+      await saveCache(cacheDir, buildCache(entries, sourceDigest));
+    }
+    if (indexChanged) {
+      await atomicWrite(indexPath, indexBytes);
+      await verifyWrittenBytes(indexPath, indexBytes);
+    }
+  }
+
+  const summary = `${dryRun ? '[dry-run] ' : ''}Index: ${index.total} article(s), ${rebuilt} rebuilt, ${cached} cached, ${evicted} evicted, hash ${index.indexHash.slice(0, 12)}`;
+  log?.(summary);
+
+  return {
+    index,
+    rebuilt,
+    cached,
+    evicted,
+    cacheRecovered,
+    indexChanged,
+    sourceDigest,
+    indexHash: index.indexHash,
+    warnings,
+  };
+}
