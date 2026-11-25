@@ -49,3 +49,49 @@ export async function loadIndex(rootDir: string): Promise<ContentIndex | null> {
   }
   return validateIndex(parsed, INDEX_PATH);
 }
+
+/** Validate the structure and integrity hash of an index document. */
+export function validateIndex(parsed: unknown, file = INDEX_PATH): ContentIndex {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new ContentArchiveError(ERROR_CODES.INDEX_CORRUPTED, `Invalid index structure in "${file}"`, { file });
+  }
+  const candidate = parsed as Partial<ContentIndex>;
+  if (candidate.schemaVersion !== INDEX_SCHEMA_VERSION) {
+    throw new ContentArchiveError(
+      ERROR_CODES.INDEX_SCHEMA_MISMATCH,
+      `Unsupported index schema ${String(candidate.schemaVersion)} in "${file}"`,
+      { file },
+    );
+  }
+  if (!Array.isArray(candidate.articles)
+    || typeof candidate.indexHash !== 'string' || !/^[a-f0-9]{64}$/.test(candidate.indexHash)
+    || typeof candidate.sourceDigest !== 'string' || !/^[a-f0-9]{64}$/.test(candidate.sourceDigest)
+    || !Number.isSafeInteger(candidate.total) || candidate.total !== candidate.articles.length) {
+    throw new ContentArchiveError(ERROR_CODES.INDEX_CORRUPTED, `Malformed index fields in "${file}"`, { file });
+  }
+  let articles: Article[];
+  try {
+    articles = candidate.articles.map((item) => articleToRecord(item as Article));
+  } catch (cause) {
+    throw new ContentArchiveError(ERROR_CODES.INDEX_CORRUPTED, `Invalid article record in "${file}"`, {
+      file,
+      cause,
+    });
+  }
+  if (computeIndexHash(articles) !== candidate.indexHash) {
+    throw new ContentArchiveError(ERROR_CODES.INDEX_CORRUPTED, `Index hash mismatch in "${file}"`, { file });
+  }
+  if (!candidate.facets || typeof candidate.facets !== 'object') {
+    throw new ContentArchiveError(ERROR_CODES.INDEX_CORRUPTED, `Missing facets in "${file}"`, { file });
+  }
+  return {
+    schemaVersion: INDEX_SCHEMA_VERSION,
+    indexHash: candidate.indexHash,
+    sourceDigest: candidate.sourceDigest,
+    total: articles.length,
+    articles,
+    facets: candidate.facets,
+  };
+}
+
+/** Build a deterministic index document from a sorted article list. */
