@@ -51,3 +51,22 @@ function parseArgs(argv) {
   }
   return options;
 }
+
+function printHelp() {
+  console.log(`Deterministic index builder
+
+Usage:
+  node scripts/build-index.mjs [--root <dir>] [--clean] [--dry-run] [--audit]
+  node scripts/build-index.mjs [--root <dir>] --query [--q <text>] [--year <YYYY>]
+    [--source <name>] [--column <name>] [--date <YYYY-MM-DD>] [--slug <slug>]
+    [--sha256 <hash>] [--limit <n>] [--offset <n>] [--sort-by <field>] [--sort-order <asc|desc>]
+
+Options:
+  --root <dir>       Repository root (default: current working directory)
+  --clean            Ignore existing cache and rebuild every entry
+  --dry-run          Compute the index without writing cache or index files
+  --audit            Verify on-disk index integrity against source hashes
+  --query            Query the on-disk index instead of rebuilding it
+  --help, -h         Show this help text
+`);
+}
