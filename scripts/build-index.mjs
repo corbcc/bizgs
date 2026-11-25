@@ -13,3 +13,41 @@ import { buildIndex, loadIndex, queryIndex, INDEX_FILTER_FIELDS } from '../src/i
 
 const SORT_FIELDS = new Set(['slug', 'date', 'title', 'source', 'column', 'size']);
 
+function parseArgs(argv) {
+  const options = {
+    rootDir: process.cwd(),
+    clean: false,
+    dryRun: false,
+    audit: false,
+    query: false,
+    filters: {},
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--clean') options.clean = true;
+    else if (arg === '--dry-run') options.dryRun = true;
+    else if (arg === '--audit') options.audit = true;
+    else if (arg === '--query') options.query = true;
+    else if (arg === '--help' || arg === '-h') options.help = true;
+    else if (arg.startsWith('--')) {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) throw new Error(`Missing value for ${arg}`);
+      const key = arg.slice(2);
+      if (key === 'root') options.rootDir = resolve(value);
+      else if (key === 'q') options.filters.q = value;
+      else if (INDEX_FILTER_FIELDS.includes(key)) options.filters[key] = value;
+      else if (key === 'limit' || key === 'offset') {
+        const n = Number(value);
+        if (!Number.isSafeInteger(n) || n < 0) throw new Error(`Invalid ${arg} value: ${value}`);
+        options.filters[key] = n;
+      } else if (key === 'sort-by') {
+        if (!SORT_FIELDS.has(value)) throw new Error(`Invalid --sort-by value: ${value}`);
+        options.filters.sortBy = value;
+      } else if (key === 'sort-order') {
+        if (value !== 'asc' && value !== 'desc') throw new Error(`Invalid --sort-order value: ${value}`);
+        options.filters.sortOrder = value;
+      } else throw new Error(`Unknown option: ${arg}`);
+    } else throw new Error(`Unknown argument: ${arg}`);
+  }
+  return options;
+}
