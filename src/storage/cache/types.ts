@@ -100,3 +100,27 @@ export interface BuildIndexResult {
   /** Warnings emitted during cache recovery. */
   warnings: string[];
 }
+
+/** Supported filter keys for index queries. */
+export type IndexFilterField = 'column' | 'title' | 'source' | 'year' | 'date' | 'slug' | 'sha256';
+
+/** Filters applied to an index query. */
+export interface IndexQuery {
+  /** Case-insensitive substring match on title. */
+  q?: string;
+  column?: string;
+  source?: string;
+  year?: string;
+  date?: string;
+  slug?: string;
+  /** Exact content hash filter. */
+  sha256?: string;
+  /** Maximum number of returned records. Must be a non-negative integer. */
+  limit?: number;
+  /** Number of records to skip. Must be a non-negative integer. */
+  offset?: number;
+  /** Facet key to sort by (default: `slug`). */
+  sortBy?: 'slug' | 'date' | 'title' | 'source' | 'column' | 'size';
+  /** Sort direction (default: `asc`). */
+  sortOrder?: 'asc' | 'desc';
+}
