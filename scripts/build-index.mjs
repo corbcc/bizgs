@@ -70,3 +70,40 @@ Options:
   --help, -h         Show this help text
 `);
 }
+
+try {
+  const options = parseArgs(process.argv.slice(2));
+  if (options.help) {
+    printHelp();
+  } else if (options.query) {
+    const index = await loadIndex(options.rootDir);
+    if (!index) throw new Error(`Index not found; run "node scripts/build-index.mjs" first`);
+    const result = queryIndex(index, options.filters);
+    console.log(JSON.stringify({ total: result.total, articles: result.articles }, null, 2));
+  } else if (options.audit) {
+    const result = await buildIndex({ ...options, dryRun: true });
+    const onDisk = await loadIndex(options.rootDir);
+    const ok = Boolean(onDisk)
+      && onDisk.sourceDigest === result.sourceDigest
+      && onDisk.indexHash === result.indexHash;
+    console.log(JSON.stringify({
+      ok,
+      sourceDigest: result.sourceDigest,
+      indexHash: result.indexHash,
+      expectedRebuilt: result.rebuilt,
+      expectedEvicted: result.evicted,
+      onDiskHash: onDisk?.indexHash ?? null,
+    }, null, 2));
+    if (!ok) process.exitCode = 1;
+  } else {
+    const result = await buildIndex({ ...options, log: console.log });
+    if (result.warnings.length > 0) {
+      for (const warning of result.warnings) console.warn(`[cache] ${warning}`);
+    }
+    console.log(`Index hash: ${result.indexHash}`);
+    console.log(`Source digest: ${result.sourceDigest}`);
+  }
+} catch (error) {
+  console.error(`Index build failed: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+}
