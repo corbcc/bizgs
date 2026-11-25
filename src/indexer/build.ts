@@ -165,3 +165,23 @@ export function resolveEntries(
   }
   return { entries, rebuilt, cached, evicted };
 }
+
+/** Determine which cached articles actually differ from the current source tree. */
+function countChangedArticles(index: ContentIndex | null, articles: readonly Article[]): number {
+  if (!index) return articles.length;
+  const bySlug = new Map(index.articles.map((article) => [article.slug, article]));
+  let changed = 0;
+  for (const article of articles) {
+    const prior = bySlug.get(article.slug);
+    if (!prior || prior.sha256 !== article.sha256 || prior.archivedPath !== article.archivedPath
+      || prior.date !== article.date || prior.title !== article.title || prior.source !== article.source) {
+      changed += 1;
+    }
+  }
+  return changed;
+}
+
+/**
+ * Build or incrementally update the deterministic index and content hash cache.
+ * Corrupted caches are recovered automatically; `--clean` ignores prior state.
+ */
