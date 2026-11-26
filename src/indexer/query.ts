@@ -91,3 +91,26 @@ export function queryIndex(index: ContentIndex, query: IndexQuery = {}): {
   const page = limit === null ? sorted.slice(offset) : sorted.slice(offset, offset + limit);
   return { articles: page, total: sorted.length, offset, limit };
 }
+
+/** Build deterministic facet counts from a validated article list. */
+export function buildFacets(articles: readonly Article[]): ContentIndex['facets'] {
+  const years: Record<string, number> = {};
+  const sources: Record<string, number> = {};
+  const columns: Record<string, number> = {};
+  const add = (table: Record<string, number>, key: string): void => {
+    table[key] = (table[key] ?? 0) + 1;
+  };
+  for (const article of articles) {
+    add(years, article.year);
+    add(sources, article.source);
+    add(columns, article.column);
+  }
+  const sortKeys = (table: Record<string, number>): Record<string, number> => {
+    const ordered: Record<string, number> = {};
+    for (const key of Object.keys(table).sort((a, b) => a.localeCompare(b, 'en'))) {
+      ordered[key] = table[key];
+    }
+    return ordered;
+  };
+  return { years: sortKeys(years), sources: sortKeys(sources), columns: sortKeys(columns) };
+}
