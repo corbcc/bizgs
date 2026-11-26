@@ -65,3 +65,29 @@ export function sortArticles(articles: readonly Article[], sortBy: NonNullable<I
 }
 
 /** Apply text search, exact facet filters, sorting and pagination to an index. */
+export function queryIndex(index: ContentIndex, query: IndexQuery = {}): {
+  articles: Article[];
+  total: number;
+  offset: number;
+  limit: number | null;
+} {
+  assertValidQuery(query);
+  const needle = query.q?.trim().toLowerCase() ?? '';
+  const filtered = index.articles.filter((article) => {
+    if (needle && !article.title.toLowerCase().includes(needle)
+      && !article.column.toLowerCase().includes(needle)
+      && !article.source.toLowerCase().includes(needle)) {
+      return false;
+    }
+    for (const key of INDEX_FILTER_FIELDS) {
+      const expected = query[key];
+      if (expected !== undefined && article[key] !== expected) return false;
+    }
+    return true;
+  });
+  const sorted = sortArticles(filtered, query.sortBy, query.sortOrder);
+  const offset = query.offset ?? 0;
+  const limit = query.limit ?? null;
+  const page = limit === null ? sorted.slice(offset) : sorted.slice(offset, offset + limit);
+  return { articles: page, total: sorted.length, offset, limit };
+}
