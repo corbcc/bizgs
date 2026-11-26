@@ -65,3 +65,25 @@ export async function atomicWrite(target: string, bytes: Buffer): Promise<void> 
 }
 
 /** Verify that a written file is byte-identical to `bytes`. */
+export async function verifyWrittenBytes(target: string, bytes: Buffer): Promise<void> {
+  const { readFile } = await import('node:fs/promises');
+  const actual = await readFile(target).catch((cause) => {
+    throw new ContentArchiveError(
+      ERROR_CODES.ATOMIC_WRITE_FAILED,
+      `Cannot verify written file "${target}"`,
+      { file: target, cause },
+    );
+  });
+  if (createHash('sha256').update(actual).digest('hex') !== sha256Hex(bytes)) {
+    throw new ContentArchiveError(
+      ERROR_CODES.ATOMIC_WRITE_FAILED,
+      `Written file "${target}" failed integrity verification`,
+      { file: target },
+    );
+  }
+}
+
+/** Location of a cache sibling temp/backup file. */
+export function cacheBackupPath(cacheDir: string, name: string): string {
+  return join(cacheDir, `${name}.bak`);
+}
