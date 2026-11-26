@@ -17,3 +17,24 @@ export async function ensureCacheDir(dir: string): Promise<void> {
     );
   }
 }
+
+/** Write bytes to a temporary file in the target directory with fsync. */
+async function writeTempFile(target: string, bytes: Buffer): Promise<string> {
+  const { open } = await import('node:fs/promises');
+  const tempPath = `${target}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2, 10)}.tmp`;
+  let handle: FileHandle | undefined;
+  try {
+    handle = await open(tempPath, 'wx', 0o600);
+    await handle.writeFile(bytes);
+    await handle.sync();
+  } catch (cause) {
+    throw new ContentArchiveError(
+      ERROR_CODES.ATOMIC_WRITE_FAILED,
+      `Cannot write temporary file "${tempPath}"`,
+      { file: target, cause },
+    );
+  } finally {
+    await handle?.close().catch(() => undefined);
+  }
+  return tempPath;
+}
