@@ -22,3 +22,40 @@ export function toRelativePath(root: string, absolutePath: string): string {
  * Recursively discover all Markdown sources under the repository root in
  * deterministic lexical order, skipping generated cache and metadata folders.
  */
+export async function discoverSources(rootDir: string): Promise<SourceFile[]> {
+  const root = resolve(rootDir);
+  const results: SourceFile[] = [];
+
+  async function walk(dir: string): Promise<void> {
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch (cause) {
+      throw new ContentArchiveError(ERROR_CODES.ROOT_READ_FAILED, `Cannot read directory "${dir}"`, {
+        file: toRelativePath(root, dir),
+        cause,
+      });
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+    for (const entry of entries) {
+      const absolute = join(dir, entry.name);
+      if (!isWithin(root, absolute)) continue;
+      const rel = toRelativePath(root, absolute);
+      if (entry.isDirectory()) {
+        if (IGNORED_DIRS.has(entry.name) || rel === CACHE_DIR || rel.startsWith(`${CACHE_DIR}/`)) continue;
+        await walk(absolute);
+      } else if (entry.isFile() && entry.name.endsWith('.md')) {
+        const bytes = await readFile(absolute).catch((cause) => {
+          throw new ContentArchiveError(ERROR_CODES.ARTICLE_READ_FAILED, `Cannot read "${rel}"`, {
+            file: rel,
+            cause,
+          });
+        });
+        results.push({ relativePath: rel, contentHash: sha256Hex(bytes), bytes });
+      }
+    }
+  }
+
+  await walk(root);
+  return results.sort((a, b) => a.relativePath.localeCompare(b.relativePath, 'en'));
+}
