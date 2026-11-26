@@ -49,3 +49,19 @@ export function assertValidQuery(query: IndexQuery): void {
     throw new ContentArchiveError(ERROR_CODES.INDEX_INVALID_QUERY, 'Query "q" must be a string', { field: 'q' });
   }
 }
+
+/** Deterministically sort articles by the requested field and tie-break on slug. */
+export function sortArticles(articles: readonly Article[], sortBy: NonNullable<IndexQuery['sortBy']> = 'slug', sortOrder: NonNullable<IndexQuery['sortOrder']> = 'asc'): Article[] {
+  const direction = sortOrder === 'desc' ? -1 : 1;
+  return [...articles].sort((a, b) => {
+    const left = a[sortBy];
+    const right = b[sortBy];
+    const cmp = typeof left === 'number' && typeof right === 'number'
+      ? left - right
+      : String(left).localeCompare(String(right), 'en');
+    if (cmp !== 0) return cmp * direction;
+    return a.slug.localeCompare(b.slug, 'en');
+  });
+}
+
+/** Apply text search, exact facet filters, sorting and pagination to an index. */
