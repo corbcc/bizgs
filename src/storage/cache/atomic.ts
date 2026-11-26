@@ -44,3 +44,24 @@ async function writeTempFile(target: string, bytes: Buffer): Promise<string> {
  * Temporary files are always cleaned up on failure, and existing target bytes
  * are preserved when the rename fails.
  */
+export async function atomicWrite(target: string, bytes: Buffer): Promise<void> {
+  const dir = dirname(target);
+  await ensureCacheDir(dir);
+  let tempPath: string | undefined;
+  try {
+    tempPath = await writeTempFile(target, bytes);
+    await rename(tempPath, target);
+    tempPath = undefined;
+  } catch (cause) {
+    if (cause instanceof ContentArchiveError) throw cause;
+    throw new ContentArchiveError(
+      ERROR_CODES.ATOMIC_WRITE_FAILED,
+      `Cannot atomically replace "${target}"`,
+      { file: target, cause },
+    );
+  } finally {
+    if (tempPath) await rm(tempPath, { force: true }).catch(() => undefined);
+  }
+}
+
+/** Verify that a written file is byte-identical to `bytes`. */
