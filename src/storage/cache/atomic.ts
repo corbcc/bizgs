@@ -38,3 +38,9 @@ async function writeTempFile(target: string, bytes: Buffer): Promise<string> {
   }
   return tempPath;
 }
+
+/**
+ * Atomically write `bytes` to `target` via a same-directory temp file + rename.
+ * Temporary files are always cleaned up on failure, and existing target bytes
+ * are preserved when the rename fails.
+ */
