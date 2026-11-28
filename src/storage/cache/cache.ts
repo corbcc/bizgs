@@ -38,3 +38,76 @@ export function buildCache(entries: Record<string, CacheEntry>, sourceDigest: st
 }
 
 /** Validate the shape and integrity of a parsed cache document. */
+export function validateCache(parsed: unknown, cachePath: string): IndexCache {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new ContentArchiveError(ERROR_CODES.CACHE_CORRUPTED, `Invalid cache structure in "${cachePath}"`, {
+      file: cachePath,
+    });
+  }
+  const candidate = parsed as Partial<IndexCache>;
+  if (candidate.schemaVersion !== INDEX_SCHEMA_VERSION) {
+    throw new ContentArchiveError(
+      ERROR_CODES.CACHE_CORRUPTED,
+      `Unsupported cache schema ${String(candidate.schemaVersion)} in "${cachePath}"`,
+      { file: cachePath },
+    );
+  }
+  if (typeof candidate.sourceDigest !== 'string' || !/^[a-f0-9]{64}$/.test(candidate.sourceDigest)
+    || typeof candidate.integrityHash !== 'string' || !/^[a-f0-9]{64}$/.test(candidate.integrityHash)
+    || !candidate.entries || typeof candidate.entries !== 'object' || Array.isArray(candidate.entries)) {
+    throw new ContentArchiveError(ERROR_CODES.CACHE_CORRUPTED, `Malformed cache fields in "${cachePath}"`, {
+      file: cachePath,
+    });
+  }
+  const entries = candidate.entries as Record<string, unknown>;
+  const validated: Record<string, CacheEntry> = {};
+  for (const [relativePath, raw] of Object.entries(entries)) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new ContentArchiveError(ERROR_CODES.CACHE_CORRUPTED, `Malformed cache entry "${relativePath}"`, {
+        file: cachePath,
+      });
+    }
+    const entry = raw as Partial<CacheEntry>;
+    if (typeof entry.contentHash !== 'string' || !/^[a-f0-9]{64}$/.test(entry.contentHash)
+      || typeof entry.recordHash !== 'string' || !/^[a-f0-9]{64}$/.test(entry.recordHash)
+      || !entry.article || typeof entry.article !== 'object') {
+      throw new ContentArchiveError(ERROR_CODES.CACHE_CORRUPTED, `Malformed cache entry "${relativePath}"`, {
+        file: cachePath,
+      });
+    }
+    let article: Article;
+    try {
+      article = articleToRecord(entry.article as Article);
+    } catch (cause) {
+      throw new ContentArchiveError(
+        ERROR_CODES.CACHE_CORRUPTED,
+        `Invalid cached article "${relativePath}"`,
+        { file: cachePath, cause },
+      );
+    }
+    if (computeRecordHash(article) !== entry.recordHash) {
+      throw new ContentArchiveError(
+        ERROR_CODES.CACHE_CORRUPTED,
+        `Cached record hash mismatch for "${relativePath}"`,
+        { file: cachePath },
+      );
+    }
+    validated[relativePath] = {
+      contentHash: entry.contentHash,
+      recordHash: entry.recordHash,
+      article,
+    };
+  }
+  const cache: IndexCache = {
+    schemaVersion: INDEX_SCHEMA_VERSION,
+    sourceDigest: candidate.sourceDigest,
+    integrityHash: candidate.integrityHash,
+    entries: validated,
+  };
+  if (computeCacheIntegrity(validated) !== candidate.integrityHash) {
+    throw new ContentArchiveError(ERROR_CODES.CACHE_CORRUPTED, `Cache integrity hash mismatch in "${cachePath}"`, {
+      file: cachePath,
+    });
+  }
+  return cache;
+}
