@@ -111,3 +111,49 @@ export function validateCache(parsed: unknown, cachePath: string): IndexCache {
   }
   return cache;
 }
+
+/** Read and validate the on-disk cache, recovering from a backup when needed. */
+export async function loadCache(cacheDir: string, sourceDigest: string): Promise<CacheResolution> {
+  const cachePath = join(cacheDir, 'index-cache.json');
+  const warnings: string[] = [];
+  const candidates = [cachePath, cacheBackupPath(cacheDir, 'index-cache.json')];
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const path = candidates[i];
+    const raw = await readFile(path, 'utf8').catch((cause: unknown) => {
+      if ((cause as NodeJS.ErrnoException)?.code === 'ENOENT') return null;
+      warnings.push(`Cannot read cache "${path}": ${cause instanceof Error ? cause.message : String(cause)}`);
+      return null;
+    });
+    if (raw === null) continue;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      warnings.push(`Corrupted JSON in cache "${path}"`);
+      continue;
+    }
+    try {
+      const cache = validateCache(parsed, path);
+      if (i > 0) warnings.push(`Recovered index cache from backup "${path}"`);
+      if (cache.sourceDigest !== sourceDigest) {
+        return {
+          cache,
+          hit: false,
+          reason: 'digest-mismatch',
+          warnings,
+        };
+      }
+      return { cache, hit: true, warnings };
+    } catch (error) {
+      warnings.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  return {
+    cache: null,
+    hit: false,
+    reason: warnings.length > 0 ? 'corrupted' : 'missing',
+    warnings,
+  };
+}
