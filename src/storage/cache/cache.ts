@@ -157,3 +157,30 @@ export async function loadCache(cacheDir: string, sourceDigest: string): Promise
     warnings,
   };
 }
+
+/** Atomically persist a cache document with integrity verification and a backup. */
+export async function saveCache(cacheDir: string, cache: IndexCache): Promise<void> {
+  await ensureCacheDir(cacheDir);
+  const cachePath = join(cacheDir, 'index-cache.json');
+  const backup = cacheBackupPath(cacheDir, 'index-cache.json');
+  const bytes = Buffer.from(`${JSON.stringify(cache, null, 2)}\n`, 'utf8');
+
+  if (await readFile(cachePath).catch(() => null)) {
+    await rename(cachePath, backup).catch(async (cause) => {
+      throw new ContentArchiveError(
+        ERROR_CODES.ATOMIC_WRITE_FAILED,
+        `Cannot back up cache "${cachePath}"`,
+        { file: cachePath, cause },
+      );
+    });
+  }
+  try {
+    await atomicWrite(cachePath, bytes);
+    await verifyWrittenBytes(cachePath, bytes);
+    await rm(backup, { force: true }).catch(() => undefined);
+  } catch (error) {
+    // Restore the previous cache when the new write failed.
+    await rename(backup, cachePath).catch(() => undefined);
+    throw error;
+  }
+}
