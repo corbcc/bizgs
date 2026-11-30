@@ -184,3 +184,24 @@ export async function saveCache(cacheDir: string, cache: IndexCache): Promise<vo
     throw error;
   }
 }
+
+/** Remove stale temp and backup artifacts from the cache directory. */
+export async function pruneCacheArtifacts(cacheDir: string): Promise<string[]> {
+  const removed: string[] = [];
+  const entries = await readdir(cacheDir).catch(() => [] as string[]);
+  for (const name of entries) {
+    if (name.endsWith('.tmp') || name.endsWith('.bak')) {
+      const path = join(cacheDir, name);
+      await rm(path, { force: true }).catch(() => undefined);
+      removed.push(name);
+    }
+  }
+  return removed;
+}
+
+/** Compute the deterministic digest of a source inventory. */
+export function digestSources(sources: readonly SourceFile[]): string {
+  return computeSourceDigest(sources.map(({ relativePath, contentHash }) => ({ relativePath, contentHash })));
+}
+
+export { CACHE_DIR };
