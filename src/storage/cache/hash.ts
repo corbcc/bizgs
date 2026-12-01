@@ -18,3 +18,13 @@ export function canonicalJson(value: unknown): string {
   const keys = Object.keys(object).sort((a, b) => a.localeCompare(b, 'en'));
   return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(object[key])}`).join(',')}}`;
 }
+
+/** Canonical representation of a source inventory: sorted `relativePath:contentHash` lines. */
+export function computeSourceDigest(entries: ReadonlyArray<{ relativePath: string; contentHash: string }>): string {
+  const lines = entries
+    .map((entry) => `${entry.relativePath}:${entry.contentHash}`)
+    .sort((a, b) => a.localeCompare(b, 'en'));
+  return sha256Hex(lines.join('\n'));
+}
+
+/** Hash of a canonical Article record (used to detect metadata/schema drift). */
