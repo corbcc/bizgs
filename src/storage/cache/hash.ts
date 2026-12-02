@@ -28,3 +28,15 @@ export function computeSourceDigest(entries: ReadonlyArray<{ relativePath: strin
 }
 
 /** Hash of a canonical Article record (used to detect metadata/schema drift). */
+export function computeRecordHash(article: Article): string {
+  const ordered: Record<string, unknown> = {};
+  for (const key of ARTICLE_FIELD_ORDER) {
+    ordered[key] = article[key];
+  }
+  return sha256Hex(canonicalJson(ordered));
+}
+
+/** Hash of a canonical index articles array. */
+export function computeIndexHash(articles: readonly Article[]): string {
+  return sha256Hex(canonicalJson(articles));
+}
