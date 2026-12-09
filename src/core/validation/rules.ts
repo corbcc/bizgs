@@ -169,6 +169,7 @@ export function validateArticleRecord(
 /** Track unique identifiers and report deterministic duplicate-ID errors. */
 export class DuplicateIdTracker {
   private readonly seen = new Set<string>();
+  private readonly location: ErrorLocation;
 
   constructor(private readonly location: ErrorLocation = {}) {}
 
