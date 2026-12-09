@@ -183,7 +183,9 @@ export class DuplicateTitleTracker {
   private readonly seen = new Map<string, string>();
   private readonly options: { severity?: 'error' | 'warning' };
 
-  constructor(private readonly options: { severity?: 'error' | 'warning' } = { severity: 'warning' }) {}
+  constructor(options: { severity?: 'error' | 'warning' } = { severity: 'warning' }) {
+    this.options = options;
+  }
 
   /** Register a title/source pair; returns an issue when the canonical key repeats. */
   check(title: string, source: string, location: ErrorLocation = {}): ValidationIssue | null {
