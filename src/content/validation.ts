@@ -181,6 +181,7 @@ export function validateRawArticle(
 /** Track canonical title+source pairs and emit `DUPLICATE_TITLE` diagnostics. */
 export class DuplicateTitleTracker {
   private readonly seen = new Map<string, string>();
+  private readonly options: { severity?: 'error' | 'warning' };
 
   constructor(private readonly options: { severity?: 'error' | 'warning' } = { severity: 'warning' }) {}
 
