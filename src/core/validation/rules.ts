@@ -171,7 +171,9 @@ export class DuplicateIdTracker {
   private readonly seen = new Set<string>();
   private readonly location: ErrorLocation;
 
-  constructor(private readonly location: ErrorLocation = {}) {}
+  constructor(location: ErrorLocation = {}) {
+    this.location = location;
+  }
 
   /** Register `id`; returns a structured `DUPLICATE_ID` issue when duplicated. */
   check(id: string, location: ErrorLocation = {}): ValidationIssue | null {
